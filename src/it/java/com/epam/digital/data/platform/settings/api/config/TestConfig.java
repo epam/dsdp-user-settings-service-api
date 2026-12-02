@@ -17,6 +17,7 @@
 package com.epam.digital.data.platform.settings.api.config;
 
 import com.epam.digital.data.platform.settings.api.UserSettingsServiceApiApplication;
+import com.epam.digital.data.platform.settings.api.interceptor.OtpRateLimitInterceptor;
 import com.epam.digital.data.platform.settings.api.service.NotificationSettingsService;
 import com.epam.digital.data.platform.settings.api.service.ChannelVerificationService;
 import com.epam.digital.data.platform.settings.api.service.SettingsActivationService;
@@ -27,6 +28,7 @@ import org.mockito.Mockito;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 @Configuration
@@ -59,6 +61,12 @@ public class TestConfig {
   }
 
   @Bean
+  public OtpRateLimitInterceptor testOtpRateLimitInterceptor() {
+    return Mockito.mock(OtpRateLimitInterceptor.class);
+  }
+
+  @Bean
+  @Primary
   public HandlerInterceptor testHandlerInterceptor() {
     return Mockito.mock(HandlerInterceptor.class);
   }

@@ -1,3 +1,6 @@
+logging:
+  config: classpath:log4j2-json-console.xml
+
 spring:
   application:
     name: user-settings-service-api
@@ -37,13 +40,16 @@ management:
         enabled: true
         fields: x-request-id
       remote-fields: x-request-id, x-access-token
-    enabled: true
     propagation:
-      type: ["w3c", "b3"]
+      produce: ["w3c", "b3"]
+      consume: ["w3c", "b3"]
     sampling:
       probability: 1.0
+  opentelemetry:
+    enabled: false
   endpoints:
-    enabled-by-default: false
+    access:
+      default: none
     web:
       exposure:
         include: "*"
@@ -52,17 +58,15 @@ management:
         exclude: "*"
   endpoint:
     health:
-      enabled: true
-      show-details: always
+      access: read-only
+      show-details: never
       group:
         liveness:
           include: livenessState, livenessResponseCheck
         readiness:
-          include: readinessState, db, kafka, redis
-    loggers:
-      enabled: true
+          include: readinessState, db, kafka, redis, kafkaSchemaRegistry
     prometheus:
-      enabled: true
+      access: read-only
   health:
     livenessstate:
       enabled: true
@@ -83,12 +87,42 @@ platform:
       - /openapi
       - /v3/api-docs/**
       - /swagger-ui/**
-      - /actuator/**
+      - /actuator/health/liveness
+      - /actuator/health/readiness
+      - /actuator/prometheus
       - /internalapi/**
 
 logbook:
+  strategy: without-body
   exclude:
     - /openapi
     - /v3/api-docs/**
     - /swagger-ui/**
     - /actuator/**
+  obfuscate:
+    headers:
+      - authorization
+      - proxy-authorization
+      - set-cookie
+      - x-access-token
+      - x-id-token
+      - x-userinfo
+      - cookie
+      - baggage
+    json-body-fields:
+      - password
+      - passwd
+      - secret
+      - token
+      - accessToken
+      - refreshToken
+      - pin
+      - voen
+      - drfo
+      - edrpou
+      - rnokpp
+      - username
+      - firstName
+      - lastName
+      - fullName
+    replacement: "***"

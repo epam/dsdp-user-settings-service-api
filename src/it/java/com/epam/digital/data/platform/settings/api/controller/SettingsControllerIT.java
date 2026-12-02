@@ -16,7 +16,6 @@
 
 package com.epam.digital.data.platform.settings.api.controller;
 
-import static com.epam.digital.data.platform.settings.api.TestUtils.readClassPathResource;
 import static com.epam.digital.data.platform.settings.api.utils.Header.X_ACCESS_TOKEN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -30,98 +29,113 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.epam.digital.data.platform.settings.api.UserSettingsServiceApiApplication;
+import com.epam.digital.data.platform.settings.api.config.TestTokenUtils;
+import com.epam.digital.data.platform.settings.api.interceptor.OtpRateLimitInterceptor;
 import com.epam.digital.data.platform.settings.api.repository.NotificationChannelRepository;
 import com.epam.digital.data.platform.settings.api.service.ChannelVerificationService;
 import com.epam.digital.data.platform.settings.model.dto.ActivateChannelInputDto;
 import com.epam.digital.data.platform.settings.model.dto.Channel;
 import com.epam.digital.data.platform.settings.model.dto.SettingsDeactivateChannelInputDto;
 import com.epam.digital.data.platform.settings.model.dto.SettingsEmailInputDto;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nimbusds.jose.JOSEException;
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase;
-import java.io.IOException;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-@AutoConfigureEmbeddedDatabase(provider = AutoConfigureEmbeddedDatabase.DatabaseProvider.ZONKY)
+@AutoConfigureEmbeddedDatabase(provider = AutoConfigureEmbeddedDatabase.DatabaseProvider.EMBEDDED)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, classes = UserSettingsServiceApiApplication.class)
-@EmbeddedKafka(partitions = 1, brokerProperties = {"listeners=PLAINTEXT://localhost:9092",
-    "port=9092"}, bootstrapServersProperty = "data-platform.kafka.bootstrap")
+@EmbeddedKafka(partitions = 1, bootstrapServersProperty = "data-platform.kafka.bootstrap")
 class SettingsControllerIT {
 
   private static final String BASE_URL = "/api/settings";
+
   private static final UUID SETTINGS_ID_1 = UUID.fromString("321e7654-e89b-12d3-a456-426655441111");
   private static final String EMAIL_1 = "settings@gmail.com";
   private static final UUID SETTINGS_ID_2 = UUID.fromString("7f18fd5f-d68e-4609-85a8-eb5745488ac2");
   private static final String EMAIL_2 = "settings2@yahoo.com";
   private static final UUID SETTINGS_ID_3 = UUID.fromString("321e7654-e89b-12d3-a456-426655441112");
 
+  private static final String OFFICER_USER_ID   = "496fd2fd-3497-4391-9ead-41410522d06f";
+  private static final String OFFICER_2_USER_ID = "4cb2fb36-df5a-474d-9e82-0a9848231bd6";
+  private static final String CITIZEN_USER_ID   = "46f36b22-a4bd-45b0-8e48-98dc38ba0e33";
 
   private static final UUID SEARCHED_KEYCLOAK_ID =
-      UUID.fromString("496fd2fd-3497-4391-9ead-41410522d06f");
+    UUID.fromString("496fd2fd-3497-4391-9ead-41410522d06f");
 
   private static String TOKEN_OFFICER;
   private static String TOKEN_OFFICER_2;
   private static String TOKEN_CITIZEN;
+  private static String TOKEN_SERVICE;
 
   @Autowired
   MockMvc mockMvc;
   @Autowired
-  ObjectMapper objectMapper;
+  JsonMapper jsonMapper;
   @Autowired
   NotificationChannelRepository notificationChannelRepository;
 
-  @MockBean
+  @MockitoBean
   ChannelVerificationService channelVerificationService;
+  @MockitoBean
+  OtpRateLimitInterceptor otpRateLimitInterceptor;
 
   @BeforeAll
-  static void init() throws IOException {
-    TOKEN_OFFICER = readClassPathResource("/token_officer.txt");
-    TOKEN_OFFICER_2 = readClassPathResource("/token_officer2.txt");
-    TOKEN_CITIZEN = readClassPathResource("/token_citizen.txt");
+  static void init() throws JOSEException {
+    TOKEN_OFFICER = TestTokenUtils.generateOfficerToken(OFFICER_USER_ID);
+    TOKEN_OFFICER_2 = TestTokenUtils.generateOfficerToken(OFFICER_2_USER_ID);
+    TOKEN_CITIZEN = TestTokenUtils.generateCitizenToken(CITIZEN_USER_ID);
+    TOKEN_SERVICE = TestTokenUtils.generateValidServiceAccountToken();
+  }
+
+  @BeforeEach
+  void setUp() throws Exception {
+    when(otpRateLimitInterceptor.preHandle(any(), any(), any())).thenReturn(true);
   }
 
   @Test
   void shouldFindSettingsFromToken() throws Exception {
     mockMvc
-        .perform(get(BASE_URL + "/me").header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER))
-        .andExpectAll(
-            status().isOk(),
-            content().contentType(MediaType.APPLICATION_JSON),
-            jsonPath("$.settingsId", is(SETTINGS_ID_1.toString())),
-            jsonPath("$.channels[0].channel", is(Channel.EMAIL.getValue())),
-            jsonPath("$.channels[0].activated", is(true)),
-            jsonPath("$.channels[0].address", is(EMAIL_1)),
-            jsonPath("$.channels[0].deactivationReason").doesNotExist());
+      .perform(get(BASE_URL + "/me").header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER))
+      .andExpectAll(
+        status().isOk(),
+        content().contentType(MediaType.APPLICATION_JSON),
+        jsonPath("$.settingsId", is(SETTINGS_ID_1.toString())),
+        jsonPath("$.channels[0].channel", is(Channel.EMAIL.getValue())),
+        jsonPath("$.channels[0].activated", is(true)),
+        jsonPath("$.channels[0].address", is(EMAIL_1)),
+        jsonPath("$.channels[0].deactivationReason").doesNotExist());
   }
 
   @Test
   void shouldFindSettingsByKeycloakId() throws Exception {
     mockMvc
-        .perform(
-            get(BASE_URL + "/" + SEARCHED_KEYCLOAK_ID)
-                .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER))
-        .andExpectAll(
-            status().isOk(),
-            content().contentType(MediaType.APPLICATION_JSON),
-            jsonPath("$.settingsId", is(SETTINGS_ID_1.toString())),
-            jsonPath("$.channels[0].channel", is(Channel.EMAIL.getValue())),
-            jsonPath("$.channels[0].activated", is(true)),
-            jsonPath("$.channels[0].address", is(EMAIL_1)),
-            jsonPath("$.channels[0].deactivationReason").doesNotExist());
+      .perform(
+        get(BASE_URL + "/" + SEARCHED_KEYCLOAK_ID)
+          .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_SERVICE))
+      .andExpectAll(
+        status().isOk(),
+        content().contentType(MediaType.APPLICATION_JSON),
+        jsonPath("$.settingsId", is(SETTINGS_ID_1.toString())),
+        jsonPath("$.channels[0].channel", is(Channel.EMAIL.getValue())),
+        jsonPath("$.channels[0].activated", is(true)),
+        jsonPath("$.channels[0].address", is(EMAIL_1)),
+        jsonPath("$.channels[0].deactivationReason").doesNotExist());
   }
 
   @Test
@@ -130,21 +144,18 @@ class SettingsControllerIT {
     input.setAddress("new@email.com");
     input.setVerificationCode("123456");
 
-    when(channelVerificationService.verify(any(Channel.class), anyString(), anyString(),
-        anyString()))
-        .thenReturn(true);
+    when(channelVerificationService.verify(any(Channel.class), anyString(), anyString(), anyString()))
+      .thenReturn(true);
 
     mockMvc
-        .perform(post(BASE_URL + "/me/channels/email/activate")
-            .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER)
-            .content(objectMapper.writeValueAsString(input))
-            .contentType(MediaType.APPLICATION_JSON))
-        .andExpectAll(
-            status().isOk());
+      .perform(post(BASE_URL + "/me/channels/email/activate")
+        .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER)
+        .content(jsonMapper.writeValueAsString(input))
+        .contentType(MediaType.APPLICATION_JSON))
+      .andExpectAll(status().isOk());
 
     var activatedChannel =
-        notificationChannelRepository.findBySettingsIdAndChannel(SETTINGS_ID_1, Channel.EMAIL)
-            .get();
+      notificationChannelRepository.findBySettingsIdAndChannel(SETTINGS_ID_1, Channel.EMAIL).get();
 
     assertThat(activatedChannel.getSettingsId()).isEqualTo(SETTINGS_ID_1);
     assertThat(activatedChannel.getChannel()).isEqualTo(Channel.EMAIL);
@@ -158,19 +169,20 @@ class SettingsControllerIT {
     var input = new ActivateChannelInputDto();
     input.setAddress("0101010101");
     input.setVerificationCode("123456");
-    when(channelVerificationService.verify(any(Channel.class), anyString(), anyString(),
-        anyString()))
-        .thenReturn(true);
+
+    when(channelVerificationService.verify(any(Channel.class), anyString(), anyString(), anyString()))
+      .thenReturn(true);
+
     mockMvc
-        .perform(
-            post(BASE_URL + "/me/channels/diia/activate")
-                .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_CITIZEN)
-                .content(objectMapper.writeValueAsString(input))
-                .contentType(MediaType.APPLICATION_JSON))
-        .andExpectAll(status().isOk());
+      .perform(
+        post(BASE_URL + "/me/channels/diia/activate")
+          .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_CITIZEN)
+          .content(jsonMapper.writeValueAsString(input))
+          .contentType(MediaType.APPLICATION_JSON))
+      .andExpectAll(status().isOk());
 
     var activatedChannel =
-        notificationChannelRepository.findBySettingsIdAndChannel(SETTINGS_ID_3, Channel.DIIA).get();
+      notificationChannelRepository.findBySettingsIdAndChannel(SETTINGS_ID_3, Channel.DIIA).get();
 
     assertThat(activatedChannel.getSettingsId()).isEqualTo(SETTINGS_ID_3);
     assertThat(activatedChannel.getChannel()).isEqualTo(Channel.DIIA);
@@ -184,16 +196,17 @@ class SettingsControllerIT {
     var input = new ActivateChannelInputDto();
     input.setAddress("1010101014");
     input.setVerificationCode("123456");
-    when(channelVerificationService.verify(any(Channel.class), anyString(), anyString(),
-        anyString()))
-        .thenReturn(true);
+
+    when(channelVerificationService.verify(any(Channel.class), anyString(), anyString(), anyString()))
+      .thenReturn(true);
+
     mockMvc
-        .perform(
-            post(BASE_URL + "/me/channels/diia/activate")
-                .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER)
-                .content(objectMapper.writeValueAsString(input))
-                .contentType(MediaType.APPLICATION_JSON))
-        .andExpectAll(status().isForbidden());
+      .perform(
+        post(BASE_URL + "/me/channels/diia/activate")
+          .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER)
+          .content(jsonMapper.writeValueAsString(input))
+          .contentType(MediaType.APPLICATION_JSON))
+      .andExpectAll(status().isForbidden());
   }
 
   @Test
@@ -202,15 +215,15 @@ class SettingsControllerIT {
     input.setDeactivationReason("User deactivated");
 
     mockMvc
-        .perform(
-            post(BASE_URL + "/me/channels/diia/deactivate")
-                .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_CITIZEN)
-                .content(objectMapper.writeValueAsString(input))
-                .contentType(MediaType.APPLICATION_JSON))
-        .andExpectAll(status().isOk());
+      .perform(
+        post(BASE_URL + "/me/channels/diia/deactivate")
+          .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_CITIZEN)
+          .content(jsonMapper.writeValueAsString(input))
+          .contentType(MediaType.APPLICATION_JSON))
+      .andExpectAll(status().isOk());
 
     var deactivatedChannel =
-        notificationChannelRepository.findBySettingsIdAndChannel(SETTINGS_ID_3, Channel.DIIA).get();
+      notificationChannelRepository.findBySettingsIdAndChannel(SETTINGS_ID_3, Channel.DIIA).get();
 
     assertThat(deactivatedChannel.getSettingsId()).isEqualTo(SETTINGS_ID_3);
     assertThat(deactivatedChannel.getChannel()).isEqualTo(Channel.DIIA);
@@ -225,12 +238,12 @@ class SettingsControllerIT {
     input.setDeactivationReason("User deactivated");
 
     mockMvc
-        .perform(
-            post(BASE_URL + "/me/channels/diia/deactivate")
-                .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER)
-                .content(objectMapper.writeValueAsString(input))
-                .contentType(MediaType.APPLICATION_JSON))
-        .andExpectAll(status().isForbidden());
+      .perform(
+        post(BASE_URL + "/me/channels/diia/deactivate")
+          .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER)
+          .content(jsonMapper.writeValueAsString(input))
+          .contentType(MediaType.APPLICATION_JSON))
+      .andExpectAll(status().isForbidden());
   }
 
   @Test
@@ -240,16 +253,15 @@ class SettingsControllerIT {
     input.setDeactivationReason("User deactivated");
 
     mockMvc
-        .perform(
-            post(BASE_URL + "/me/channels/email/deactivate")
-                .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER)
-                .content(objectMapper.writeValueAsString(input))
-                .contentType(MediaType.APPLICATION_JSON))
-        .andExpectAll(status().isOk());
+      .perform(
+        post(BASE_URL + "/me/channels/email/deactivate")
+          .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER)
+          .content(jsonMapper.writeValueAsString(input))
+          .contentType(MediaType.APPLICATION_JSON))
+      .andExpectAll(status().isOk());
 
     var deactivatedChannel =
-        notificationChannelRepository.findBySettingsIdAndChannel(SETTINGS_ID_1, Channel.EMAIL)
-            .get();
+      notificationChannelRepository.findBySettingsIdAndChannel(SETTINGS_ID_1, Channel.EMAIL).get();
 
     assertThat(deactivatedChannel.getSettingsId()).isEqualTo(SETTINGS_ID_1);
     assertThat(deactivatedChannel.getChannel()).isEqualTo(Channel.EMAIL);
@@ -265,17 +277,15 @@ class SettingsControllerIT {
     input.setAddress(EMAIL_2);
 
     mockMvc
-        .perform(
-            post(BASE_URL + "/me/channels/email/deactivate")
-                .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER_2)
-                .content(objectMapper.writeValueAsString(input))
-                .contentType(MediaType.APPLICATION_JSON))
-        .andExpectAll(status().isOk());
+      .perform(
+        post(BASE_URL + "/me/channels/email/deactivate")
+          .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER_2)
+          .content(jsonMapper.writeValueAsString(input))
+          .contentType(MediaType.APPLICATION_JSON))
+      .andExpectAll(status().isOk());
 
     var deactivatedChannel =
-        notificationChannelRepository
-            .findBySettingsIdAndChannel(SETTINGS_ID_2, Channel.EMAIL)
-            .get();
+      notificationChannelRepository.findBySettingsIdAndChannel(SETTINGS_ID_2, Channel.EMAIL).get();
 
     assertThat(deactivatedChannel.getSettingsId()).isEqualTo(SETTINGS_ID_2);
     assertThat(deactivatedChannel.getChannel()).isEqualTo(Channel.EMAIL);
@@ -290,21 +300,64 @@ class SettingsControllerIT {
     input.setAddress("");
 
     mockMvc
-        .perform(
-            post(BASE_URL + "/me/channels/email/validate")
-                .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER)
-                .content(objectMapper.writeValueAsString(input))
-                .contentType(MediaType.APPLICATION_JSON))
-        .andExpectAll(status().isUnprocessableEntity(),
-            content().contentType(MediaType.APPLICATION_JSON),
-            jsonPath("$.message", is("Email address is empty")),
-            jsonPath("$.messageKey", is("ERROR_EMAIL_ADDRESS_EMPTY")));
+      .perform(
+        post(BASE_URL + "/me/channels/email/validate")
+          .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_OFFICER)
+          .content(jsonMapper.writeValueAsString(input))
+          .contentType(MediaType.APPLICATION_JSON))
+      .andExpectAll(status().isUnprocessableEntity(),
+        content().contentType(MediaType.APPLICATION_JSON),
+        jsonPath("$.message", is("Email address is empty")),
+        jsonPath("$.messageKey", is("ERROR_EMAIL_ADDRESS_EMPTY")));
   }
 
   @Test
   void unauthorizedIfAccessTokenAbsent() throws Exception {
     mockMvc
-        .perform(get(BASE_URL))
-        .andExpect(status().isUnauthorized());
+      .perform(get(BASE_URL))
+      .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void forbiddenWhenUserTokenUsedForTrustedSystemEndpoint() throws Exception {
+    String userToken = TestTokenUtils.generateUserToken();
+
+    mockMvc
+      .perform(
+        get(BASE_URL + "/" + SEARCHED_KEYCLOAK_ID)
+          .header(X_ACCESS_TOKEN.getHeaderName(), userToken))
+      .andExpectAll(
+        status().isForbidden(),
+        content().contentType(MediaType.APPLICATION_JSON),
+        jsonPath("$.code", is("FORBIDDEN_OPERATION")));
+  }
+
+  @Test
+  void allowedWhenServiceAccountTokenUsedForTrustedSystemEndpoint() throws Exception {
+    mockMvc
+      .perform(
+        get(BASE_URL + "/" + SEARCHED_KEYCLOAK_ID)
+          .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN_SERVICE))
+      .andExpectAll(
+        status().isOk(),
+        content().contentType(MediaType.APPLICATION_JSON),
+        jsonPath("$.settingsId", is(SETTINGS_ID_1.toString())),
+        jsonPath("$.channels[0].channel", is(Channel.EMAIL.getValue())),
+        jsonPath("$.channels[0].activated", is(true)),
+        jsonPath("$.channels[0].address", is(EMAIL_1)));
+  }
+
+  @Test
+  void forbiddenWhenInvalidIssuerTokenUsedForTrustedSystemEndpoint() throws Exception {
+    String invalidIssuerToken = TestTokenUtils.generateInvalidToken();
+
+    mockMvc
+      .perform(
+        get(BASE_URL + "/" + SEARCHED_KEYCLOAK_ID)
+          .header(X_ACCESS_TOKEN.getHeaderName(), invalidIssuerToken))
+      .andExpectAll(
+        status().isForbidden(),
+        content().contentType(MediaType.APPLICATION_JSON),
+        jsonPath("$.code", is("FORBIDDEN_OPERATION")));
   }
 }

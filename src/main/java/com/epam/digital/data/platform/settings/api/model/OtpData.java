@@ -17,7 +17,6 @@
 package com.epam.digital.data.platform.settings.api.model;
 
 import java.io.Serializable;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -25,9 +24,14 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-@AllArgsConstructor
 public class OtpData implements Serializable {
-  
+
   private String address;
   private String verificationCode;
+  private int failedAttempts;
+
+  public OtpData(String address, String verificationCode) {
+    this.address = address;
+    this.verificationCode = verificationCode;
+  }
 }

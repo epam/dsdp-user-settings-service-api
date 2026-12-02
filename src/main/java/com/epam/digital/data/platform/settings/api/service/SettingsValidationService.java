@@ -28,8 +28,7 @@ public class SettingsValidationService {
   private static final String EMAIL_ADDRESS_NOT_VALID_KEY = "ERROR_EMAIL_ADDRESS_NOT_VALID";
   private static final String EMAIL_ADDRESS_EMPTY_KEY = "ERROR_EMAIL_ADDRESS_EMPTY";
 
-  public boolean validateEmailAddress(SettingsEmailInputDto input) {
-    var address = input.getAddress();
+  public boolean validateEmailAddress(String address) {
     if (Objects.isNull(address) || address.isEmpty()) {
       throw new EmailAddressValidationException("Email address is empty", EMAIL_ADDRESS_EMPTY_KEY);
     }

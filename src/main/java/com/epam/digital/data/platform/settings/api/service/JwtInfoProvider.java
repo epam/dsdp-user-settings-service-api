@@ -40,11 +40,6 @@ public class JwtInfoProvider {
     return userClaims.getPreferredUsername();
   }
 
-  public String getDrfo(String accessToken) {
-    var userClaims = tokenParser.parseClaims(accessToken);
-    return userClaims.getDrfo();
-  }
-
   public List<String> getUserRoles(String accessToken) {
     var userClaims = tokenParser.parseClaims(accessToken);
     return userClaims.getRoles();

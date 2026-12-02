@@ -1,3 +1,12 @@
+{{- define "user-settings-service-api.certificate.kafkaSecretName" -}}
+{{- printf "%s-client-tls-kafka" (include "user-settings-service-api.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end }}
+{{- define "user-settings-service-api.certificate.sentinelSecretName" -}}
+{{- printf "%s-client-tls-sentinel" (include "user-settings-service-api.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end }}
+{{- define "user-settings-service-api.certificate.postgresSecretName" -}}
+{{- printf "%s-client-tls-postgres" (include "user-settings-service-api.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end }}
 {{- define "user-settings-service-api.name" }}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
@@ -36,8 +45,16 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 {{- printf "%s-%s" (include "keycloak.urlPrefix" .) (index .Values.keycloak.realms "mygov-biz") }}
 {{- end }}
 
+{{- define "issuer.officer-portal" -}}
+{{- printf "%s-%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.officerPortal -}}
+{{- end }}
+
 {{- define "jwksUri.mygov-biz" }}
 {{- printf "%s-%s%s" (include "keycloak.urlPrefix" .) (index .Values.keycloak.realms "mygov-biz") .Values.keycloak.certificatesEndpoint }}
+{{- end }}
+
+{{- define "jwksUri.officer-portal" -}}
+{{- printf "%s-%s%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.officerPortal .Values.keycloak.certificatesEndpoint -}}
 {{- end }}
 
 {{- define "user-settings-service-api.istioResources" }}

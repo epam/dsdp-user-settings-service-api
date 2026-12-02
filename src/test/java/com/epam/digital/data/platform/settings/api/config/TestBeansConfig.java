@@ -16,14 +16,17 @@
 
 package com.epam.digital.data.platform.settings.api.config;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.epam.digital.data.platform.settings.api.audit.SettingsAuditFacade;
+import com.epam.digital.data.platform.settings.api.interceptor.OtpRateLimitInterceptor;
 import com.epam.digital.data.platform.settings.api.service.TraceService;
 import com.epam.digital.data.platform.starter.actuator.livenessprobe.LivenessStateHandler;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import tools.jackson.databind.json.JsonMapper;
 
 @TestConfiguration
 public class TestBeansConfig {
@@ -31,6 +34,13 @@ public class TestBeansConfig {
   @Bean
   public LivenessStateHandler livenessStateHandler() {
     return mock(LivenessStateHandler.class);
+  }
+
+  @Bean
+  public OtpRateLimitInterceptor otpRateLimitInterceptor() throws Exception {
+    var interceptor = mock(OtpRateLimitInterceptor.class);
+    when(interceptor.preHandle(any(), any(), any())).thenReturn(true);
+    return interceptor;
   }
 
   @Bean
@@ -44,7 +54,7 @@ public class TestBeansConfig {
   }
 
   @Bean
-  public ObjectMapper objectMapper() {
-    return new ObjectMapper();
+  public JsonMapper jsonMapper() {
+    return new JsonMapper();
   }
 }

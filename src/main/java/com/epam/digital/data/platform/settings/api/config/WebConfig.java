@@ -17,6 +17,7 @@
 package com.epam.digital.data.platform.settings.api.config;
 
 import com.epam.digital.data.platform.settings.api.converter.StringToChannelConverter;
+import com.epam.digital.data.platform.settings.api.interceptor.OtpRateLimitInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.format.FormatterRegistry;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -27,9 +28,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
 
   private final HandlerInterceptor livenessProbeStateInterceptor;
+  private final OtpRateLimitInterceptor otpRateLimitInterceptor;
 
-  public WebConfig(HandlerInterceptor livenessProbeStateInterceptor) {
+  public WebConfig(HandlerInterceptor livenessProbeStateInterceptor,
+      OtpRateLimitInterceptor otpRateLimitInterceptor) {
     this.livenessProbeStateInterceptor = livenessProbeStateInterceptor;
+    this.otpRateLimitInterceptor = otpRateLimitInterceptor;
   }
 
   @Override
@@ -40,5 +44,7 @@ public class WebConfig implements WebMvcConfigurer {
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
     registry.addInterceptor(livenessProbeStateInterceptor);
+    registry.addInterceptor(otpRateLimitInterceptor)
+        .addPathPatterns("/api/settings/me/channels/*/activate");
   }
 }

@@ -8,7 +8,7 @@ This service provides web api and interacts with the database for processing acc
 
 #### Prerequisites
 
-1. Installed [Java OpenJDK 11](https://openjdk.org/install/), [Maven](https://maven.apache.org/)
+1. Installed [Java OpenJDK 21](https://openjdk.org/install/), [Maven](https://maven.apache.org/)
    and [Docker](https://www.docker.com/).
 2. Maven is configured to use Nexus repository with all needed dependencies.
 

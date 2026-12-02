@@ -4,10 +4,10 @@ name: user-settings-service-api
 version: 0.0.1
 appVersion: 0.0.1
 sources:
-    - https://github.com
+  - https://github.com/epam/dsdp-user-settings-service-api
 maintainers:
-    - name: MDDA-BPD
+  - name: DEV Team
 type: application
 keywords:
-    - Java
-home: https://www.epam.com
+  - Java
+home: https://github.com/epam/dsdp-user-settings-service-api

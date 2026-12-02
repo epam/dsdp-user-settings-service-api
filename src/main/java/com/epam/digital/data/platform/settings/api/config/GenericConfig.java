@@ -18,13 +18,16 @@ package com.epam.digital.data.platform.settings.api.config;
 
 import com.epam.digital.data.platform.settings.api.audit.SettingsAuditFacade;
 import com.epam.digital.data.platform.starter.audit.service.AuditService;
+import com.epam.digital.data.platform.starter.security.jwt.JwtSecurityContextUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.Clock;
 
 @Configuration
+@EnableConfigurationProperties(OtpRateLimitProperties.class)
 public class GenericConfig {
 
   @Bean
@@ -34,7 +37,8 @@ public class GenericConfig {
 
   @Bean
   public SettingsAuditFacade settingsAuditFacade(AuditService auditService,
-      @Value("${spring.application.name}") String appName, Clock clock) {
-    return new SettingsAuditFacade(auditService, appName, clock);
+      @Value("${spring.application.name}") String appName,
+      Clock clock, JwtSecurityContextUtils  jwtSecurityContextUtils) {
+    return new SettingsAuditFacade(auditService, appName, clock,  jwtSecurityContextUtils);
   }
 }

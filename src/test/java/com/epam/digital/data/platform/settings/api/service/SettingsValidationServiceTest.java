@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.epam.digital.data.platform.settings.api.exception.EmailAddressValidationException;
-import com.epam.digital.data.platform.settings.model.dto.SettingsEmailInputDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,41 +38,30 @@ class SettingsValidationServiceTest {
 
   @Test
   void expectValidationException() {
-    var input = new SettingsEmailInputDto();
-    input.setAddress(".settings2@yahoo.com");
-
     var ex = assertThrows(EmailAddressValidationException.class,
-        () -> settingsValidationService.validateEmailAddress(input));
+        () -> settingsValidationService.validateEmailAddress(".settings2@yahoo.com"));
 
     assertEquals("Email address is not valid", ex.getMessage());
   }
 
   @Test
   void expectEmptyAddressException() {
-    var input = new SettingsEmailInputDto();
-    input.setAddress("");
-
     var ex = assertThrows(EmailAddressValidationException.class,
-        () -> settingsValidationService.validateEmailAddress(input));
+        () -> settingsValidationService.validateEmailAddress(""));
 
     assertEquals("Email address is empty", ex.getMessage());
   }
 
   @Test
   void expectPassValidation() {
-    var input = new SettingsEmailInputDto();
-    input.setAddress("email@gmail.com");
-    var result = settingsValidationService.validateEmailAddress(input);
+    var result = settingsValidationService.validateEmailAddress("email@gmail.com");
     assertTrue(result);
   }
 
   @Test
   void expectValidationExceptionWhenNoDotBeforeTopLevelDomain() {
-    var input = new SettingsEmailInputDto();
-    input.setAddress("settings2@yahoo");
-
     var ex = assertThrows(EmailAddressValidationException.class,
-        () -> settingsValidationService.validateEmailAddress(input));
+        () -> settingsValidationService.validateEmailAddress("settings2@yahoo"));
 
     assertEquals("Email address is not valid", ex.getMessage());
   }

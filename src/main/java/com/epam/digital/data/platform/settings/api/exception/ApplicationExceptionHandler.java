@@ -23,7 +23,8 @@ import com.epam.digital.data.platform.settings.api.model.DetailedErrorResponse;
 import com.epam.digital.data.platform.settings.api.model.DetailedValidationErrorResponse;
 import com.epam.digital.data.platform.settings.api.model.FieldsValidationErrorDetails;
 import com.epam.digital.data.platform.settings.api.service.TraceService;
-import com.epam.digital.data.platform.settings.api.utils.ResponseCode;
+import com.epam.digital.data.platform.starter.errorhandling.BaseRestExceptionHandler;
+import com.epam.digital.data.platform.starter.errorhandling.exception.ResponseCode;
 import com.epam.digital.data.platform.starter.security.exception.JwtParsingException;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -34,9 +35,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -46,23 +46,14 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @RestControllerAdvice
 @RequiredArgsConstructor
-public class ApplicationExceptionHandler extends ResponseEntityExceptionHandler {
+public class ApplicationExceptionHandler extends BaseRestExceptionHandler {
 
   private final Logger log = LoggerFactory.getLogger(ApplicationExceptionHandler.class);
 
   private final TraceService traceService;
-
-  @ExceptionHandler(AccessDeniedException.class)
-  public ResponseEntity<DetailedErrorResponse<Void>> handleAccessDeniedException(
-      AccessDeniedException exception) {
-    log.error("Access denied", exception);
-    return ResponseEntity.status(HttpStatus.FORBIDDEN)
-        .body(newDetailedResponse(ResponseCode.FORBIDDEN_OPERATION));
-  }
 
   @Override
   protected ResponseEntity<Object> handleMethodArgumentNotValid(
@@ -80,13 +71,6 @@ public class ApplicationExceptionHandler extends ResponseEntityExceptionHandler 
     invalidFieldsResponse.setDetails(new FieldsValidationErrorDetails(customErrorsDetails));
 
     return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(invalidFieldsResponse);
-  }
-
-  @ExceptionHandler(Exception.class)
-  public ResponseEntity<DetailedErrorResponse<Void>> handleException(Exception exception) {
-    log.error("Runtime error occurred", exception);
-    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-        .body(newDetailedResponse(ResponseCode.RUNTIME_ERROR));
   }
 
   @Override
@@ -153,12 +137,28 @@ public class ApplicationExceptionHandler extends ResponseEntityExceptionHandler 
     return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(response);
   }
 
+  @ExceptionHandler(OtpVerificationLockedException.class)
+  public ResponseEntity<DetailedErrorResponse<Void>> handleOtpVerificationLockedException(
+      OtpVerificationLockedException exception) {
+    log.error("OTP verification locked due to too many failed attempts", exception);
+    return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+        .body(newDetailedResponse(ResponseCode.OTP_ATTEMPTS_EXCEEDED));
+  }
+
   @ExceptionHandler(ChannelVerificationException.class)
   public ResponseEntity<DetailedErrorResponse<Void>> handleEmailAlreadyVerifyingException(
       ChannelVerificationException exception) {
     log.error("Communication channel verification failed", exception);
     return ResponseEntity.status(HttpStatus.BAD_REQUEST)
         .body(newDetailedResponse(ResponseCode.VERIFICATION_ERROR));
+  }
+
+  @ExceptionHandler(AuthorizationDeniedException.class)
+  public ResponseEntity<DetailedErrorResponse> handleAuthorizationDenied(
+    AuthorizationDeniedException ex) {
+    log.error("Authorization denied: {}", ex.getMessage());
+    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+      .body(newDetailedResponse(ResponseCode.FORBIDDEN_OPERATION));
   }
 
   private FieldsValidationErrorDetails.FieldError bindErrorToFieldError(ObjectError error) {

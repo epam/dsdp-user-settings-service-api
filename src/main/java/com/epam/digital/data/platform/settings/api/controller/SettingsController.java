@@ -29,6 +29,7 @@ import com.epam.digital.data.platform.settings.model.dto.SettingsEmailInputDto;
 import com.epam.digital.data.platform.settings.model.dto.SettingsReadDto;
 import com.epam.digital.data.platform.settings.model.dto.VerificationCodeExpirationDto;
 import com.epam.digital.data.platform.settings.model.dto.VerificationInputDto;
+import com.epam.digital.data.platform.starter.security.annotation.PreAuthorizeTrustedSystem;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
@@ -122,6 +123,7 @@ public class SettingsController {
     return ResponseEntity.status(HttpStatus.OK).body(response);
   }
 
+  @PreAuthorizeTrustedSystem
   @Operation(
       summary = "Retrieve user settings based on user identifier",
       description = "### Endpoint purpose:\n This endpoint allows to retrieve the personal settings of the user, such as channels of communication.",
@@ -364,6 +366,7 @@ public class SettingsController {
       @Parameter(hidden = true) @RequestHeader("X-Access-Token") String accessToken,
       @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String userLanguage) {
     log.info("Channel verification is called");
+    validationService.validateEmailAddress(input.getAddress());
     var response = channelVerificationService.sendVerificationCode(channel, input, accessToken, userLanguage);
     return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
   }
@@ -415,7 +418,7 @@ public class SettingsController {
   public ResponseEntity<Void> validateEmailAddress(
       @RequestBody @Valid SettingsEmailInputDto input) {
     log.info("Email validation is called");
-    validationService.validateEmailAddress(input);
+    validationService.validateEmailAddress(input.getAddress());
     return ResponseEntity.status(HttpStatus.OK).build();
   }
 }

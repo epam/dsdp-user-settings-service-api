@@ -31,15 +31,20 @@ management:
       probes:
         enabled: true
 
+trusted-system:
+  allowed-client: "realm-admin"
+
 audit:
   kafka:
     bootstrap: kafka:9092
     topic: audit-events
-    schema-registry-url: http://kafka:8081
+    schema-registry:
+      url: http://kafka:8081
     ssl:
       enabled: false
 
 logging:
+  config: classpath:log4j2-local-console.xml
   level:
     root: INFO
     org.zalando.logbook: TRACE

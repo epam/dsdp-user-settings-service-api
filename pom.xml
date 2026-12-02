@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>com.epam.digital.data.platform</groupId>
@@ -11,32 +11,34 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.5.5</version>
+    <version>4.1.2</version>
   </parent>
 
   <name>user-settings-service-api</name>
   <description>user-settings-service-api</description>
 
   <properties>
-    <model.version>1.0.0-SNAPSHOT</model.version>
-    <ddm.starter.logger.version>1.0.0-SNAPSHOT</ddm.starter.logger.version>
-    <ddm.starter.actuator.version>1.0.0-SNAPSHOT</ddm.starter.actuator.version>
-    <ddm.starter.audit.version>1.0.0-SNAPSHOT</ddm.starter.audit.version>
-    <ddm.starter.security.version>1.0.0-SNAPSHOT</ddm.starter.security.version>
+    <java.version>21</java.version>
+    <user-settings-model.version>1.0.0-SNAPSHOT</user-settings-model.version>
+    <ddm-starter-logger.version>1.0.0-SNAPSHOT</ddm-starter-logger.version>
+    <ddm-starter-actuator.version>1.0.0-SNAPSHOT</ddm-starter-actuator.version>
+    <ddm-starter-audit.version>1.0.0-SNAPSHOT</ddm-starter-audit.version>
+    <ddm-starter-security.version>1.0.0-SNAPSHOT</ddm-starter-security.version>
     <ddm-starter-notifications.version>1.0.0-SNAPSHOT</ddm-starter-notifications.version>
-    <ddm.starter.database.version>1.0.0-SNAPSHOT</ddm.starter.database.version>
+    <ddm-starter-database.version>1.0.0-SNAPSHOT</ddm-starter-database.version>
+    <ddm-starter-error-handler.version>1.0.0-SNAPSHOT</ddm-starter-error-handler.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    <java.version>17</java.version>
-    <spring.cloud.version>2025.0.0</spring.cloud.version>
-    <postgresql.version>42.7.9</postgresql.version>
-    <embedded-postgres-binaries.version>17.7.0</embedded-postgres-binaries.version>
-    <embedded.postgres.version>2.2.0</embedded.postgres.version>
-    <embedded.database.version>2.7.1</embedded.database.version>
-    <springdoc.openapi.ui.version>2.8.15</springdoc.openapi.ui.version>
-    <json-path.version>2.9.0</json-path.version>
-    <commons-compress.version>1.26.1</commons-compress.version>
-    <commons-io.version>2.15.1</commons-io.version>
+    <maven.compiler.source>${java.version}</maven.compiler.source>
+    <maven.compiler.target>${java.version}</maven.compiler.target>
+    <spring-cloud.version>2025.1.4</spring-cloud.version>
+    <embedded-postgres-binaries.version>18.4.0</embedded-postgres-binaries.version>
+    <embedded.postgres.version>2.2.2</embedded.postgres.version>
+    <embedded.database.version>2.8.0</embedded.database.version>
+    <springdoc.openapi.ui.version>3.1.1</springdoc.openapi.ui.version>
+    <bucket4j.version>8.19.0</bucket4j.version>
+    <commons-collections4.version>4.5.0</commons-collections4.version>
+    <nimbus-jose-jwt.version>10.9.1</nimbus-jose-jwt.version>
     <sonar.coverage.exclusions>
       **/model/**/*,
       **/config/**/*,
@@ -45,31 +47,26 @@
       **/controller/internal/**/*,
       **/UserSettingsServiceApiApplication*
     </sonar.coverage.exclusions>
+
+    <!-- Explicit dependency versions: unmanaged libraries or newer security fixes. -->
+    <bouncycastle-bom.version>1.86.1</bouncycastle-bom.version>
   </properties>
 
   <dependencyManagement>
     <dependencies>
       <dependency>
-        <groupId>org.springframework.cloud</groupId>
-        <artifactId>spring-cloud-dependencies</artifactId>
-        <version>${spring.cloud.version}</version>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bc-jdk18on-bom</artifactId>
+        <version>${bouncycastle-bom.version}</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
       <dependency>
-        <groupId>com.jayway.jsonpath</groupId>
-        <artifactId>json-path</artifactId>
-        <version>${json-path.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.commons</groupId>
-        <artifactId>commons-compress</artifactId>
-        <version>${commons-compress.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>commons-io</groupId>
-        <artifactId>commons-io</artifactId>
-        <version>${commons-io.version}</version>
+        <groupId>org.springframework.cloud</groupId>
+        <artifactId>spring-cloud-dependencies</artifactId>
+        <version>${spring-cloud.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
       </dependency>
       <dependency>
         <groupId>io.zonky.test.postgres</groupId>
@@ -83,34 +80,39 @@
 
   <dependencies>
     <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-collections4</artifactId>
+      <version>${commons-collections4.version}</version>
+    </dependency>
+    <dependency>
       <groupId>com.epam.digital.data.platform</groupId>
       <artifactId>ddm-starter-actuator</artifactId>
-      <version>${ddm.starter.actuator.version}</version>
+      <version>${ddm-starter-actuator.version}</version>
     </dependency>
     <dependency>
       <groupId>com.epam.digital.data.platform</groupId>
       <artifactId>ddm-starter-security</artifactId>
-      <version>${ddm.starter.security.version}</version>
+      <version>${ddm-starter-security.version}</version>
     </dependency>
     <dependency>
       <groupId>com.epam.digital.data.platform</groupId>
       <artifactId>ddm-starter-database</artifactId>
-      <version>${ddm.starter.database.version}</version>
+      <version>${ddm-starter-database.version}</version>
     </dependency>
     <dependency>
       <groupId>com.epam.digital.data.platform</groupId>
       <artifactId>user-settings-model</artifactId>
-      <version>${model.version}</version>
+      <version>${user-settings-model.version}</version>
     </dependency>
     <dependency>
       <groupId>com.epam.digital.data.platform</groupId>
       <artifactId>ddm-starter-logger</artifactId>
-      <version>${ddm.starter.logger.version}</version>
+      <version>${ddm-starter-logger.version}</version>
     </dependency>
     <dependency>
       <groupId>com.epam.digital.data.platform</groupId>
       <artifactId>ddm-starter-audit</artifactId>
-      <version>${ddm.starter.audit.version}</version>
+      <version>${ddm-starter-audit.version}</version>
       <exclusions>
         <exclusion>
           <groupId>io.swagger.core.v3</groupId>
@@ -122,6 +124,11 @@
       <groupId>com.epam.digital.data.platform</groupId>
       <artifactId>ddm-starter-notifications</artifactId>
       <version>${ddm-starter-notifications.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.epam.digital.data.platform</groupId>
+      <artifactId>ddm-starter-error-handler</artifactId>
+      <version>${ddm-starter-error-handler.version}</version>
     </dependency>
 
     <dependency>
@@ -148,16 +155,6 @@
     </dependency>
     <dependency>
       <groupId>org.springframework.cloud</groupId>
-      <artifactId>spring-cloud-starter-kubernetes-client-config</artifactId>
-      <exclusions>
-        <exclusion>
-          <groupId>org.springframework.boot</groupId>
-          <artifactId>spring-boot-starter-logging</artifactId>
-        </exclusion>
-      </exclusions>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.cloud</groupId>
       <artifactId>spring-cloud-starter-openfeign</artifactId>
     </dependency>
     <dependency>
@@ -168,15 +165,21 @@
     <dependency>
       <groupId>io.lettuce</groupId>
       <artifactId>lettuce-core</artifactId>
-      <version>${lettuce.version}</version>
     </dependency>
     <dependency>
-      <groupId>io.micrometer</groupId>
-      <artifactId>micrometer-tracing-bridge-otel</artifactId>
+      <groupId>com.bucket4j</groupId>
+      <artifactId>bucket4j_jdk17-core</artifactId>
+      <version>${bucket4j.version}</version>
     </dependency>
     <dependency>
-      <groupId>io.opentelemetry</groupId>
-      <artifactId>opentelemetry-exporter-otlp</artifactId>
+      <groupId>com.bucket4j</groupId>
+      <artifactId>bucket4j_jdk17-lettuce</artifactId>
+      <version>${bucket4j.version}</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-opentelemetry</artifactId>
     </dependency>
     <dependency>
       <groupId>io.github.openfeign</groupId>
@@ -194,6 +197,12 @@
     <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.nimbusds</groupId>
+      <artifactId>nimbus-jose-jwt</artifactId>
+      <version>${nimbus-jose-jwt.version}</version>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -206,7 +215,11 @@
         </exclusion>
       </exclusions>
     </dependency>
-
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.springframework.kafka</groupId>
       <artifactId>spring-kafka-test</artifactId>
@@ -315,7 +328,8 @@
             <configuration>
               <!--          <fork>false</fork> Fixes Windows issue: The filename or extension is too long-->
               <useTestClasspath>true</useTestClasspath>
-              <additionalClasspathElements>${project.build.testOutputDirectory}</additionalClasspathElements>
+              <additionalClasspathElements>${project.build.testOutputDirectory}
+              </additionalClasspathElements>
               <mainClass>com.epam.digital.data.platform.settings.api.TestApp</mainClass>
               <jvmArguments>-Dspring.profiles.active=test
                 -Ddata-platform.kafka.enabled=false
@@ -332,11 +346,18 @@
             </goals>
           </execution>
         </executions>
+        <configuration>
+          <excludes>
+            <exclude>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+            </exclude>
+          </excludes>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>org.cyclonedx</groupId>
         <artifactId>cyclonedx-maven-plugin</artifactId>
-        <version>2.7.10</version>
         <configuration>
           <outputName>bom-dt</outputName>
         </configuration>
@@ -352,7 +373,7 @@
       <plugin>
         <groupId>org.springdoc</groupId>
         <artifactId>springdoc-openapi-maven-plugin</artifactId>
-        <version>1.4</version>
+        <version>1.5</version>
         <executions>
           <execution>
             <phase>integration-test</phase>
@@ -362,7 +383,7 @@
             <configuration>
               <apiDocsUrl>http://localhost:8080/v3/api-docs.yaml</apiDocsUrl>
               <outputFileName>swagger.yml</outputFileName>
-              <outputDir>openapi</outputDir>
+              <outputDir>${project.build.directory}/openapi</outputDir>
             </configuration>
           </execution>
         </executions>
@@ -370,4 +391,3 @@
     </plugins>
   </build>
 </project>
-

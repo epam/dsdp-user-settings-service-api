@@ -1,18 +1,39 @@
 clusterName: ""
-extraTrafficExcludeOutboundPorts: "5432,6379,6380,9093,9092,26379,26380"
+
+certificate:
+  kafka:
+    enabled: false
+  sentinel:
+    enabled: false
+  postgres:
+    enabled: false
+  issuerName: ""
+
+extraTrafficExcludeOutboundPorts: ""
+
+logLevel: info
 
 config:
+  spring:
+    cloud:
+      openfeign:
+        client:
+          config:
+            default:
+              connectTimeout: 5000
+              readTimeout: 30000
+        httpclient:
+          hc5:
+            enabled: true
+          maxConnections: 200
+          maxConnectionsPerRoute: 50
   logging:
     aspect:
       enabled: false
-  bpms:
-    url: http://bpms:8080
-  dso:
-    url: https://digital-signature-ops:8080
   form-submission-validation:
     url: http://form-submission-validation:8080
   server:
-    max-http-request-header-size: 8KB
+    max-http-request-header-size: 32KB
 
   data-platform:
     datasource:
@@ -77,6 +98,13 @@ postgres:
   databaseOverwrite: ""  # If name not <.Values.clusterName>-< .Release.Namespace >-< .Values.postgres.database >
   integrationSecretName: "postgresql-connection-details"
   appSecretName: "postgresql-app-secrets"
+  ssl:
+    enabled: false
+    mountPath: /etc/x509/pg
+    defaultMode: 0440
+    caFile: cacert
+    certFile: cert
+    keyFile: key_der
   # optianoal parameters if secret does not include connection parameters
   host: ""
   port: ""
@@ -89,6 +117,8 @@ global:
   language: en
   imageRegistry:
   imagePullSecrets: []
+  drdp:
+    enabled: false
 
 image:
   pullPolicy: IfNotPresent
@@ -96,6 +126,7 @@ image:
     - regcred
   repository: user-settings-service-api
   tag: latest
+  digest: ""
 
 extraInitContainers: ""
 
@@ -123,6 +154,10 @@ keycloak:
   url: ""  # https://keycloak.example.com/auth
   realms:
     mygov-biz: "mygov-biz-portal"
+    officerPortal: "officer-portal"
+
+trustedSystem:
+  allowedClient: "realm-admin"
 
 sentinel:
   host: ""  # by default host taken from secret key - address, will be used if set
@@ -132,45 +167,26 @@ sentinel:
     enabled: true
     verifyMode: CA
 
-dbchecker:
-  enabled: true
-  image:
-    pullPolicy: IfNotPresent
-    repository: busybox
-    tag: 1.32
-  securityContext:
-    allowPrivilegeEscalation: false
-    runAsGroup: 1000
-    runAsNonRoot: true
-    runAsUser: 1000
-
-kafkachecker:
-  enabled: true
-  image:
-    pullPolicy: IfNotPresent
-    repository: busybox
-    tag: 1.32
-  securityContext:
-    allowPrivilegeEscalation: false
-    runAsGroup: 1000
-    runAsNonRoot: true
-    runAsUser: 1000
-
-auditchecker:
-  enabled: true
-  image:
-    pullPolicy: IfNotPresent
-    repository: busybox
-    tag: 1.32
-  securityContext:
-    allowPrivilegeEscalation: false
-    runAsGroup: 1000
-    runAsNonRoot: true
-    runAsUser: 1000
-
 lifecycleHooks: {}
 
 nameOverride: ""
+
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: ddm-notification-service
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: support-service
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: kong
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: bpms
+  extraIngressFrom: []
 
 nodeSelector: {}
 
@@ -182,7 +198,10 @@ platform:
 podAnnotations: {}
 
 podSecurityContext:
-  fsGroup: 1001
+  fsGroup: 1000
+  runAsGroup: 1000
+  runAsUser: 1000
+  runAsNonRoot: true
 
 replicas: 1
 
@@ -200,7 +219,12 @@ serviceAccount:
 serviceMonitor:
   enabled: false
   interval: 15s
-  scrapePath: /actuator/prometheus-text
+  scrapePath: /actuator/prometheus
+  kiali:
+    enabled: false
+    interval: 15s
+    scrapePath: /stats/prometheus
+    port: 15090
 
 terminationGracePeriodSeconds: 30
 
@@ -209,7 +233,11 @@ tolerations: {}
 verification:
   otp:
     timeToLive: 300
-
+    maxAttempts: 5
+    rateLimit:
+      capacity: 5
+      refillTokens: 5
+      refillDurationMinutes: 1
 
 extraObjects: {}
 #  # Example 1: ConfigMap
@@ -247,7 +275,7 @@ extraObjects: {}
 #          app: {{ .Release.Name }}
 #      endpoints:
 #        - port: http
-#          path: /actuator/prometheus-text
+#          path: /actuator/prometheus
 #          interval: 30s
 #
 #  # Example 4: Additional Service
@@ -267,3 +295,6 @@ extraObjects: {}
 
 otelExporter:
   endpoint: "http://jaeger-collector.opentelemetry-operator:4318/v1/traces"
+
+jaegerTracing:
+  enabled: false

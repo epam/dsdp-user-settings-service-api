@@ -16,8 +16,10 @@
 
 package com.epam.digital.data.platform.settings.api.service;
 
+import com.epam.digital.data.platform.settings.api.audit.AuditFailureReason;
 import com.epam.digital.data.platform.settings.api.audit.SettingsAuditFacade;
 import com.epam.digital.data.platform.settings.api.exception.ChannelVerificationException;
+import com.epam.digital.data.platform.settings.api.exception.OtpVerificationLockedException;
 import com.epam.digital.data.platform.settings.api.model.Settings;
 import com.epam.digital.data.platform.settings.api.repository.NotificationChannelRepository;
 import com.epam.digital.data.platform.settings.api.repository.SettingsRepository;
@@ -34,8 +36,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class SettingsActivationService {
 
-  private static final String USE_ROLE_ERROR_MASSAGE = "User role verification failed";
-  private static final String COMMUNICATION_ERROR_MASSAGE = "Communication channel verification failed";
+  private static final String COMMUNICATION_ERROR_MESSAGE = "Communication channel verification failed";
 
   private final Logger log = LoggerFactory.getLogger(SettingsActivationService.class);
 
@@ -63,17 +64,23 @@ public class SettingsActivationService {
 
   public void activateChannel(ActivateChannelInputDto input, Channel channel, String accessToken) {
     if (!userRoleVerifierService.verify(channel, accessToken)) {
-      auditFacade.sendActivationAuditOnFailure(channel, input, USE_ROLE_ERROR_MASSAGE);
+      auditFacade.sendActivationAuditOnFailure(
+          channel, AuditFailureReason.USER_ROLE_VERIFICATION_FAILED.name());
       throw new AccessDeniedException("Invalid user role for activate operation");
     }
 
-    boolean successfullyVerified =
-        channelVerificationService.verify(
-            channel, accessToken, input.getVerificationCode(), input.getAddress());
+    boolean successfullyVerified;
+    try {
+      successfullyVerified = channelVerificationService.verify(
+          channel, accessToken, input.getVerificationCode(), input.getAddress());
+    } catch (OtpVerificationLockedException e) {
+      auditFacade.sendOtpRateLimitExceededAudit(channel);
+      throw e;
+    }
     if (!successfullyVerified) {
       auditFacade.sendActivationAuditOnFailure(
-          channel, input, COMMUNICATION_ERROR_MASSAGE);
-      throw new ChannelVerificationException(COMMUNICATION_ERROR_MASSAGE);
+          channel, AuditFailureReason.CHANNEL_VERIFICATION_FAILED.name());
+      throw new ChannelVerificationException(COMMUNICATION_ERROR_MESSAGE);
     }
     var settings = getSettingsFromToken(accessToken);
     var notificationChannel =
@@ -88,9 +95,10 @@ public class SettingsActivationService {
         log.info("Creation of activated {} channel", channel.getValue());
         channelRepository.create(settings.getId(), channel, input.getAddress(), true, null);
       }
-      auditFacade.sendActivationAuditOnSuccess(channel, input);
+      auditFacade.sendActivationAuditOnSuccess(channel);
     } catch (RuntimeException exception) {
-      auditFacade.sendActivationAuditOnFailure(channel, input, exception.getMessage());
+      auditFacade.sendActivationAuditOnFailure(
+          channel, AuditFailureReason.CHANNEL_ACTIVATION_FAILED.name());
       throw exception;
     }
   }
@@ -99,7 +107,8 @@ public class SettingsActivationService {
       Channel channel, SettingsDeactivateChannelInputDto input, String accessToken) {
 
     if (!userRoleVerifierService.verify(channel, accessToken)) {
-      auditFacade.sendDeactivationAuditOnFailure(channel, input, USE_ROLE_ERROR_MASSAGE);
+      auditFacade.sendDeactivationAuditOnFailure(
+          channel, input, AuditFailureReason.USER_ROLE_VERIFICATION_FAILED.name());
       throw new AccessDeniedException("Invalid user role for deactivate operation");
     }
 
@@ -125,7 +134,8 @@ public class SettingsActivationService {
       }
       auditFacade.sendDeactivationAuditOnSuccess(channel, input);
     } catch (RuntimeException exception) {
-      auditFacade.sendDeactivationAuditOnFailure(channel, input, exception.getMessage());
+      auditFacade.sendDeactivationAuditOnFailure(
+          channel, input, AuditFailureReason.CHANNEL_DEACTIVATION_FAILED.name());
       throw exception;
     }
   }

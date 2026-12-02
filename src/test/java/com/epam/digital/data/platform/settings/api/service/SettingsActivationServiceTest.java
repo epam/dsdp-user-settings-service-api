@@ -20,8 +20,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doThrow;
 
 import com.epam.digital.data.platform.settings.api.audit.SettingsAuditFacade;
+import com.epam.digital.data.platform.settings.api.exception.OtpVerificationLockedException;
 import com.epam.digital.data.platform.settings.api.model.NotificationChannel;
 import com.epam.digital.data.platform.settings.api.model.Settings;
 import com.epam.digital.data.platform.settings.api.repository.NotificationChannelRepository;
@@ -115,7 +117,8 @@ class SettingsActivationServiceTest {
         .isInstanceOf(AccessDeniedException.class)
         .hasMessage("Invalid user role for activate operation");
     verify(auditFacade)
-        .sendActivationAuditOnFailure(Channel.DIIA, null, "User role verification failed");
+        .sendActivationAuditOnFailure(Channel.DIIA,
+            "USER_ROLE_VERIFICATION_FAILED");
   }
 
   @Test
@@ -232,6 +235,22 @@ class SettingsActivationServiceTest {
   }
 
   @Test
+  void expectOtpRateLimitExceededAuditOnVerificationLockedException() {
+    var inputDto = new ActivateChannelInputDto();
+    inputDto.setAddress("new@email.com");
+    inputDto.setVerificationCode("123456");
+
+    when(userRoleVerifierService.verify(Channel.EMAIL, "token")).thenReturn(true);
+    doThrow(new OtpVerificationLockedException("locked"))
+        .when(channelVerificationService).verify(Channel.EMAIL, "token", "123456", "new@email.com");
+
+    Assertions.assertThatThrownBy(
+            () -> settingsActivationService.activateChannel(inputDto, Channel.EMAIL, "token"))
+        .isInstanceOf(OtpVerificationLockedException.class);
+    verify(auditFacade).sendOtpRateLimitExceededAudit(Channel.EMAIL);
+  }
+
+  @Test
   void expectDeactivateNotPassUserRoleVerification() {
     when(userRoleVerifierService.verify(Channel.DIIA, "token")).thenReturn(false);
 
@@ -241,6 +260,7 @@ class SettingsActivationServiceTest {
         .isInstanceOf(AccessDeniedException.class)
         .hasMessage("Invalid user role for deactivate operation");
     verify(auditFacade)
-        .sendDeactivationAuditOnFailure(Channel.DIIA, inputDto, "User role verification failed");
+        .sendDeactivationAuditOnFailure(Channel.DIIA, inputDto,
+            "USER_ROLE_VERIFICATION_FAILED");
   }
 }

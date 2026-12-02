@@ -18,6 +18,7 @@ package com.epam.digital.data.platform.settings.api.service.impl;
 
 import com.epam.digital.data.platform.notification.dto.Recipient;
 import com.epam.digital.data.platform.settings.api.entity.OtpEntity;
+import com.epam.digital.data.platform.settings.api.exception.OtpVerificationLockedException;
 import com.epam.digital.data.platform.settings.api.model.OtpData;
 import com.epam.digital.data.platform.settings.api.repository.OtpRepository;
 import com.epam.digital.data.platform.settings.api.service.ChannelVerificationService;
@@ -48,6 +49,7 @@ public class ChannelVerificationServiceImpl implements ChannelVerificationServic
   private final NotificationService notificationService;
   private final UserRoleVerifierService userRoleVerifierService;
   private final int ttl;
+  private final int maxAttempts;
 
 
   public ChannelVerificationServiceImpl(
@@ -56,13 +58,15 @@ public class ChannelVerificationServiceImpl implements ChannelVerificationServic
       VerificationCodeGenerator generator,
       NotificationService notificationService,
       UserRoleVerifierService userRoleVerifierService,
-      @Value("${verification.otp.time-to-live}") int ttl) {
+      @Value("${verification.otp.time-to-live:300}") int ttl,
+      @Value("${verification.otp.max-attempts:5}") int maxAttempts) {
     this.repository = repository;
     this.jwtInfoProvider = jwtInfoProvider;
     this.generator = generator;
     this.notificationService = notificationService;
     this.userRoleVerifierService = userRoleVerifierService;
     this.ttl = ttl;
+    this.maxAttempts = maxAttempts;
   }
 
   @Override
@@ -98,22 +102,35 @@ public class ChannelVerificationServiceImpl implements ChannelVerificationServic
     var otpEntity = repository.findById(id);
 
     if (otpEntity.isEmpty()) {
-      log.error("Verification code expired");
-    } else {
-      if (!otpEntity.get().getOtpData().getVerificationCode().equals(verificationCode)) {
-        log.error("Invalid verification code. Expected '{}' but received '{}'",
-            otpEntity.get().getOtpData().getVerificationCode(), verificationCode);
-      }
-      if (!otpEntity.get().getOtpData().getAddress().equals(address)) {
-        log.error("Invalid address. Expected '{}' but received '{}'",
-            otpEntity.get().getOtpData().getAddress(), address);
-      }
+      log.warn("Verification code expired");
+      return false;
     }
 
-    return otpEntity.isPresent()
-        && otpEntity.get().getOtpData().getVerificationCode().equals(verificationCode)
-        && otpEntity.get().getOtpData().getAddress().equals(address)
-        && channelSpecificVerifications(channel, accessToken, address);
+    var otp = otpEntity.get();
+    var otpData = otp.getOtpData();
+
+    if (otpData.getFailedAttempts() >= maxAttempts) {
+      repository.deleteById(id);
+      throw new OtpVerificationLockedException(
+          "OTP verification locked: max attempts exceeded");
+    }
+
+    if (!otpData.getVerificationCode().equals(verificationCode)) {
+      log.warn("Invalid verification code");
+      otpData.setFailedAttempts(otpData.getFailedAttempts() + 1);
+      repository.save(otp);
+      return false;
+    }
+
+    if (!otpData.getAddress().equals(address)) {
+      log.warn("Invalid address");
+      otpData.setFailedAttempts(otpData.getFailedAttempts() + 1);
+      repository.save(otp);
+      return false;
+    }
+
+    repository.deleteById(id);
+    return true;
   }
 
   private Recipient.RecipientRealm getRecipientRealm(String accessToken) {
@@ -127,14 +144,4 @@ public class ChannelVerificationServiceImpl implements ChannelVerificationServic
     return null;
   }
 
-  private boolean channelSpecificVerifications(Channel channel, String accessToken, String address) {
-    if (Channel.DIIA.equals(channel)) {
-      var drfo = jwtInfoProvider.getDrfo(accessToken);
-      if (!address.equals(drfo)) {
-        log.error("Invalid address for DIIA channel. Input drfo is not equal to user drfo");
-        return false;
-      }
-    }
-    return true;
-  }
 }

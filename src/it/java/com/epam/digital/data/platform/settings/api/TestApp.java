@@ -20,7 +20,7 @@ import com.epam.digital.data.platform.settings.api.config.OpenApiConfig;
 import com.epam.digital.data.platform.settings.api.config.TestConfig;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 
 /**
  * The class represents a spring boot application runner that is used for running the application

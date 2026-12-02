@@ -22,8 +22,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetails;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisConnectionDetails;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.ssl.SslBundle;
 import org.springframework.boot.ssl.SslBundles;
@@ -49,9 +49,9 @@ public class RedisConfig {
   private final Logger log = LoggerFactory.getLogger(RedisConfig.class);
 
   @Bean
-  public RedisConnectionFactory redisConnectionFactory(
-      RedisConnectionDetails connectionDetails,
-      RedisProperties redisProperties,
+  public LettuceConnectionFactory redisConnectionFactory(
+      DataRedisConnectionDetails connectionDetails,
+      DataRedisProperties redisProperties,
       RedisSslProperties redisSslProperties,
       ObjectProvider<SslBundles> sslBundlesProvider) {
 
@@ -71,7 +71,7 @@ public class RedisConfig {
     return redisTemplate;
   }
 
-  private RedisSentinelConfiguration buildSentinelConfig(RedisConnectionDetails connectionDetails) {
+  private RedisSentinelConfiguration buildSentinelConfig(DataRedisConnectionDetails connectionDetails) {
     var sentinelDetails = connectionDetails.getSentinel();
     if (sentinelDetails == null) {
       throw new IllegalStateException(
@@ -97,7 +97,7 @@ public class RedisConfig {
   }
 
   private LettuceClientConfiguration buildLettuceClientConfig(
-      RedisProperties redisProperties,
+      DataRedisProperties redisProperties,
       RedisSslProperties redisSslProperties,
       ObjectProvider<SslBundles> sslBundlesProvider) {
 

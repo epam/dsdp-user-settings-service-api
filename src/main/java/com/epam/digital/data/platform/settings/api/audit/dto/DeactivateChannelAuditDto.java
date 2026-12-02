@@ -28,6 +28,5 @@ import lombok.NoArgsConstructor;
 public class DeactivateChannelAuditDto {
 
   private String channel;
-  private String address;
   private String deactivationReason;
 }

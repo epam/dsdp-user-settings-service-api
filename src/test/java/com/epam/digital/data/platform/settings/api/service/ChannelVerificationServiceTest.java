@@ -18,12 +18,14 @@ package com.epam.digital.data.platform.settings.api.service;
 
 import static org.apache.commons.lang3.StringUtils.EMPTY;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.epam.digital.data.platform.notification.dto.Recipient;
 import com.epam.digital.data.platform.settings.api.entity.OtpEntity;
+import com.epam.digital.data.platform.settings.api.exception.OtpVerificationLockedException;
 import com.epam.digital.data.platform.settings.api.model.OtpData;
 import com.epam.digital.data.platform.settings.api.repository.OtpRepository;
 import com.epam.digital.data.platform.settings.api.service.impl.ChannelVerificationServiceImpl;
@@ -46,6 +48,7 @@ import org.springframework.security.access.AccessDeniedException;
 class ChannelVerificationServiceTest {
 
   private static final int OTP_TTL = 60;
+  private static final int MAX_ATTEMPTS = 5;
   private static final String VALID_ACCESS_TOKEN = "valid_access_token";
   private static final String INVALID_ACCESS_TOKEN = "invalid_access_token";
   private static final String USER_ID = "user_id";
@@ -75,7 +78,8 @@ class ChannelVerificationServiceTest {
   @BeforeEach
   public void beforeEach() {
     channelVerificationService = new ChannelVerificationServiceImpl(repository,
-        jwtInfoProvider, generator, notificationService, userRoleVerifierService, OTP_TTL);
+        jwtInfoProvider, generator, notificationService, userRoleVerifierService, OTP_TTL,
+        MAX_ATTEMPTS);
 
   }
 
@@ -177,30 +181,10 @@ class ChannelVerificationServiceTest {
   }
 
   @Test
-  void shouldNotPassVerificationForDiiaChannelDifferentDrfos() {
-    Mockito.reset(jwtInfoProvider);
-    var drfo = "1234567891";
-    when(jwtInfoProvider.getUserId(VALID_ACCESS_TOKEN)).thenReturn(USER_ID);
-    when(jwtInfoProvider.getDrfo(VALID_ACCESS_TOKEN)).thenReturn("1111111111");
-    var otpEntity = OtpEntity.builder()
-        .id(VALID_DIIA_RECORD_KEY)
-        .otpData(new OtpData(drfo, VALID_OTP_CODE))
-        .build();
-    when(repository.findById(VALID_DIIA_RECORD_KEY)).thenReturn(Optional.of(otpEntity));
-    when(jwtInfoProvider.getUserId(VALID_ACCESS_TOKEN)).thenReturn(USER_ID);
-
-    var isValid = channelVerificationService.verify(Channel.DIIA, VALID_ACCESS_TOKEN,
-        VALID_OTP_CODE, drfo);
-
-    assertThat(isValid).isFalse();
-  }
-
-  @Test
   void shouldPassVerificationForDiiaChannel() {
     Mockito.reset(jwtInfoProvider);
     var drfo = "1234567891";
     when(jwtInfoProvider.getUserId(VALID_ACCESS_TOKEN)).thenReturn(USER_ID);
-    when(jwtInfoProvider.getDrfo(VALID_ACCESS_TOKEN)).thenReturn(drfo);
     var otpEntity = OtpEntity.builder()
         .id(VALID_DIIA_RECORD_KEY)
         .otpData(new OtpData(drfo, VALID_OTP_CODE))
@@ -212,5 +196,58 @@ class ChannelVerificationServiceTest {
         VALID_OTP_CODE, drfo);
 
     assertThat(isValid).isTrue();
+  }
+
+  @Test
+  void shouldIncrementFailedAttemptsOnWrongCode() {
+    var otpData = new OtpData(VALID_EMAIL_ADDRESS, VALID_OTP_CODE);
+    var otpEntity = OtpEntity.builder()
+        .id(VALID_RECORD_KEY)
+        .otpData(otpData)
+        .build();
+    when(repository.findById(VALID_RECORD_KEY)).thenReturn(Optional.of(otpEntity));
+    when(jwtInfoProvider.getUserId(VALID_ACCESS_TOKEN)).thenReturn(USER_ID);
+
+    var isValid = channelVerificationService.verify(EMAIL_CHANNEL, VALID_ACCESS_TOKEN,
+        "111111", VALID_EMAIL_ADDRESS);
+
+    assertThat(isValid).isFalse();
+    assertThat(otpData.getFailedAttempts()).isEqualTo(1);
+    verify(repository).save(otpEntity);
+  }
+
+  @Test
+  void shouldThrowOtpVerificationLockedExceptionWhenMaxAttemptsExceeded() {
+    var otpData = new OtpData(VALID_EMAIL_ADDRESS, VALID_OTP_CODE);
+    otpData.setFailedAttempts(MAX_ATTEMPTS);
+    var otpEntity = OtpEntity.builder()
+        .id(VALID_RECORD_KEY)
+        .otpData(otpData)
+        .build();
+    when(repository.findById(VALID_RECORD_KEY)).thenReturn(Optional.of(otpEntity));
+    when(jwtInfoProvider.getUserId(VALID_ACCESS_TOKEN)).thenReturn(USER_ID);
+
+    assertThatThrownBy(() ->
+        channelVerificationService.verify(EMAIL_CHANNEL, VALID_ACCESS_TOKEN,
+            VALID_OTP_CODE, VALID_EMAIL_ADDRESS))
+        .isInstanceOf(OtpVerificationLockedException.class);
+
+    verify(repository).deleteById(VALID_RECORD_KEY);
+  }
+
+  @Test
+  void shouldDeleteOtpAfterSuccessfulVerification() {
+    var otpEntity = OtpEntity.builder()
+        .id(VALID_RECORD_KEY)
+        .otpData(new OtpData(VALID_EMAIL_ADDRESS, VALID_OTP_CODE))
+        .build();
+    when(repository.findById(VALID_RECORD_KEY)).thenReturn(Optional.of(otpEntity));
+    when(jwtInfoProvider.getUserId(VALID_ACCESS_TOKEN)).thenReturn(USER_ID);
+
+    var isValid = channelVerificationService.verify(EMAIL_CHANNEL, VALID_ACCESS_TOKEN,
+        VALID_OTP_CODE, VALID_EMAIL_ADDRESS);
+
+    assertThat(isValid).isTrue();
+    verify(repository).deleteById(VALID_RECORD_KEY);
   }
 }

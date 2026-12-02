@@ -38,7 +38,8 @@ import com.epam.digital.data.platform.settings.api.service.SettingsActivationSer
 import com.epam.digital.data.platform.settings.api.service.SettingsReadService;
 import com.epam.digital.data.platform.settings.api.service.SettingsValidationService;
 import com.epam.digital.data.platform.settings.api.service.TraceService;
-import com.epam.digital.data.platform.settings.api.utils.ResponseCode;
+import com.epam.digital.data.platform.starter.errorhandling.BaseRestExceptionHandler;
+import com.epam.digital.data.platform.starter.errorhandling.exception.ResponseCode;
 import com.epam.digital.data.platform.settings.model.dto.ActivateChannelInputDto;
 import com.epam.digital.data.platform.settings.model.dto.Channel;
 import com.epam.digital.data.platform.settings.model.dto.SettingsEmailInputDto;
@@ -47,13 +48,13 @@ import com.epam.digital.data.platform.starter.security.PermitAllWebSecurityConfi
 import com.epam.digital.data.platform.starter.security.exception.JwtParsingException;
 import com.epam.digital.data.platform.starter.security.jwt.TokenParser;
 import com.epam.digital.data.platform.starter.security.jwt.TokenProvider;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Arrays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -64,7 +65,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.databind.json.JsonMapper;
 
 @WebMvcTest
 @ContextConfiguration(
@@ -72,7 +73,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
         StringToChannelConverter.class})
 @Import({TokenProvider.class, PermitAllWebSecurityConfig.class})
 @TestPropertySource(properties = "platform.security.enabled=false")
-class ApplicationExceptionHandlerTest extends ResponseEntityExceptionHandler {
+class ApplicationExceptionHandlerTest {
 
   private static final String BASE_URL = "/api/settings";
 
@@ -83,21 +84,22 @@ class ApplicationExceptionHandlerTest extends ResponseEntityExceptionHandler {
   @Autowired
   private MockMvc mockMvc;
   @Autowired
-  private ObjectMapper objectMapper;
-  @MockBean
+  private JsonMapper jsonMapper;
+  @MockitoBean
   private SettingsReadService settingsReadService;
-  @MockBean
+  @MockitoBean
   private TraceService traceService;
-  @MockBean
+  @MockitoBean
   private SettingsActivationService settingsActivationService;
-  @MockBean
+  @MockitoBean
   private SettingsValidationService settingsValidationService;
-  @MockBean
+  @MockitoBean
   private ChannelVerificationService channelVerificationFacade;
 
   @BeforeEach
   void beforeEach() {
     when(traceService.getRequestId()).thenReturn(TRACE_ID);
+    MDC.put(BaseRestExceptionHandler.TRACE_ID_KEY, TRACE_ID);
   }
 
   @Test
@@ -147,7 +149,7 @@ class ApplicationExceptionHandlerTest extends ResponseEntityExceptionHandler {
   void shouldReturn422WithBodyWhenMethodArgumentNotValid() throws Exception {
     var inputBody = new ActivateChannelInputDto();
     inputBody.setVerificationCode("123456");
-    String inputStringBody = objectMapper.writeValueAsString(inputBody);
+    String inputStringBody = jsonMapper.writeValueAsString(inputBody);
 
     var expectedResponseObject = new DetailedErrorResponse<FieldsValidationErrorDetails>();
     expectedResponseObject.setTraceId(TRACE_ID);
@@ -155,7 +157,7 @@ class ApplicationExceptionHandlerTest extends ResponseEntityExceptionHandler {
     expectedResponseObject.setDetails(
         validationDetailsFrom(
             new FieldsValidationErrorDetails.FieldError(null, "address", "must not be null")));
-    String expectedOutputBody = objectMapper.writeValueAsString(expectedResponseObject);
+    String expectedOutputBody = jsonMapper.writeValueAsString(expectedResponseObject);
 
     mockMvc
         .perform(
@@ -212,7 +214,7 @@ class ApplicationExceptionHandlerTest extends ResponseEntityExceptionHandler {
         .perform(
             post(BASE_URL + "/me/channels/email/validate")
                 .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN)
-                .content(objectMapper.writeValueAsString(payload))
+                .content(jsonMapper.writeValueAsString(payload))
                 .contentType(MediaType.APPLICATION_JSON))
         .andExpectAll(status().isUnprocessableEntity(),
             content().contentType(MediaType.APPLICATION_JSON),
@@ -235,7 +237,7 @@ class ApplicationExceptionHandlerTest extends ResponseEntityExceptionHandler {
         .perform(post(BASE_URL + "/me/channels/email/verify")
             .header(X_ACCESS_TOKEN.getHeaderName(), TOKEN)
             .header(HttpHeaders.ACCEPT_LANGUAGE, "fr")
-            .content(objectMapper.writeValueAsString(payload))
+            .content(jsonMapper.writeValueAsString(payload))
             .contentType(MediaType.APPLICATION_JSON))
         .andExpectAll(
             status().isBadRequest(),

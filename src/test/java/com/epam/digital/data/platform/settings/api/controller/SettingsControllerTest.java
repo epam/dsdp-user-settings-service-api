@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.epam.digital.data.platform.settings.api.UserSettingsServiceApiApplication;
 import com.epam.digital.data.platform.settings.api.config.TestBeansConfig;
+import com.epam.digital.data.platform.settings.api.exception.EmailAddressValidationException;
 import com.epam.digital.data.platform.settings.api.service.ChannelVerificationService;
 import com.epam.digital.data.platform.settings.api.service.NotificationSettingsService;
 import com.epam.digital.data.platform.settings.api.service.SettingsActivationService;
@@ -48,23 +49,23 @@ import com.epam.digital.data.platform.settings.model.dto.SettingsReadDto;
 import com.epam.digital.data.platform.settings.model.dto.VerificationCodeExpirationDto;
 import com.epam.digital.data.platform.settings.model.dto.VerificationInputDto;
 import com.epam.digital.data.platform.starter.security.PermitAllWebSecurityConfig;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Collections;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
 
 @WebMvcTest
-@TestPropertySource(properties = {"platform.security.enabled=false"})
+@TestPropertySource(properties = {"platform.security.enabled=false", "spring.redis.enabled=false"})
 @Import({TestBeansConfig.class, PermitAllWebSecurityConfig.class})
 @ContextConfiguration(classes = UserSettingsServiceApiApplication.class)
 class SettingsControllerTest {
@@ -82,17 +83,17 @@ class SettingsControllerTest {
   @Autowired
   private MockMvc mockMvc;
   @Autowired
-  private ObjectMapper objectMapper;
+  private JsonMapper jsonMapper;
 
-  @MockBean
+  @MockitoBean
   private SettingsReadService settingsReadService;
-  @MockBean
+  @MockitoBean
   private SettingsActivationService settingsActivationService;
-  @MockBean
+  @MockitoBean
   private SettingsValidationService settingsValidationService;
-  @MockBean
+  @MockitoBean
   private ChannelVerificationService channelVerificationService;
-  @MockBean
+  @MockitoBean
   private NotificationSettingsService notificationSettingsService;
 
   @Test
@@ -140,7 +141,7 @@ class SettingsControllerTest {
     mockMvc
         .perform(post(BASE_URL + "/me/channels/email/activate").header(
                 Header.X_ACCESS_TOKEN.getHeaderName(), TOKEN)
-            .content(objectMapper.writeValueAsString(payload))
+            .content(jsonMapper.writeValueAsString(payload))
             .contentType(MediaType.APPLICATION_JSON))
         .andExpectAll(
             status().isOk());
@@ -159,7 +160,7 @@ class SettingsControllerTest {
         .perform(
             post(BASE_URL + "/me/channels/diia/activate")
                 .header(Header.X_ACCESS_TOKEN.getHeaderName(), TOKEN)
-                .content(objectMapper.writeValueAsString(payload))
+                .content(jsonMapper.writeValueAsString(payload))
                 .contentType(MediaType.APPLICATION_JSON))
         .andExpectAll(status().isOk());
 
@@ -179,7 +180,7 @@ class SettingsControllerTest {
         .perform(
             post(BASE_URL + "/me/channels/diia/deactivate")
                 .header(Header.X_ACCESS_TOKEN.getHeaderName(), TOKEN)
-                .content(objectMapper.writeValueAsString(payload))
+                .content(jsonMapper.writeValueAsString(payload))
                 .contentType(MediaType.APPLICATION_JSON))
         .andExpectAll(status().isOk());
 
@@ -202,7 +203,7 @@ class SettingsControllerTest {
             post(BASE_URL + "/me/channels/email/verify")
                 .header(Header.X_ACCESS_TOKEN.getHeaderName(), TOKEN)
                 .header(HttpHeaders.ACCEPT_LANGUAGE, USER_LANGUAGE)
-                .content(objectMapper.writeValueAsString(request))
+                .content(jsonMapper.writeValueAsString(request))
                 .contentType(MediaType.APPLICATION_JSON))
         .andExpectAll(status().isAccepted(),
             content().contentType(MediaType.APPLICATION_JSON),
@@ -224,7 +225,7 @@ class SettingsControllerTest {
             .perform(
                     post(BASE_URL + "/me/channels/email/verify")
                             .header(Header.X_ACCESS_TOKEN.getHeaderName(), TOKEN)
-                            .content(objectMapper.writeValueAsString(request))
+                            .content(jsonMapper.writeValueAsString(request))
                             .contentType(MediaType.APPLICATION_JSON))
             .andExpectAll(status().isAccepted(),
                     content().contentType(MediaType.APPLICATION_JSON),
@@ -232,5 +233,37 @@ class SettingsControllerTest {
 
     verify(channelVerificationService).sendVerificationCode(eq(Channel.EMAIL),
             argThat(dto -> EMAIL.equals(dto.getAddress())), eq(TOKEN), isNull());
+  }
+
+  @Test
+  void expectControllerValidateEmailAddress() throws Exception {
+    var payload = new SettingsEmailInputDto();
+    payload.setAddress(EMAIL);
+
+    mockMvc
+        .perform(
+            post(BASE_URL + "/me/channels/email/validate")
+                .header(Header.X_ACCESS_TOKEN.getHeaderName(), TOKEN)
+                .content(jsonMapper.writeValueAsString(payload))
+                .contentType(MediaType.APPLICATION_JSON))
+        .andExpectAll(status().isOk());
+
+    verify(settingsValidationService).validateEmailAddress(EMAIL);
+  }
+
+  @Test
+  void expectControllerValidateEmailAddressWithValidationError() throws Exception {
+    var payload = new SettingsEmailInputDto();
+    payload.setAddress(EMAIL);
+    when(settingsValidationService.validateEmailAddress(anyString()))
+        .thenThrow(new EmailAddressValidationException("message", "message key"));
+
+    mockMvc
+        .perform(
+            post(BASE_URL + "/me/channels/email/validate")
+                .header(Header.X_ACCESS_TOKEN.getHeaderName(), TOKEN)
+                .content(jsonMapper.writeValueAsString(payload))
+                .contentType(MediaType.APPLICATION_JSON))
+        .andExpectAll(status().isUnprocessableEntity());
   }
 }

@@ -16,14 +16,16 @@
 
 package com.epam.digital.data.platform.settings.api.audit;
 
+import com.epam.digital.data.platform.starter.security.jwt.JwtSecurityContextUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import com.epam.digital.data.platform.settings.api.audit.dto.ActivateChannelAuditDto;
 import com.epam.digital.data.platform.settings.api.audit.dto.DeactivateChannelAuditDto;
 import com.epam.digital.data.platform.settings.api.audit.dto.DeliveryAuditDto;
+import com.epam.digital.data.platform.settings.api.audit.dto.OtpRequestAuditDto;
 import com.epam.digital.data.platform.settings.model.dto.ActivateChannelInputDto;
 import com.epam.digital.data.platform.settings.model.dto.Channel;
 import com.epam.digital.data.platform.settings.model.dto.SettingsDeactivateChannelInputDto;
@@ -31,6 +33,8 @@ import com.epam.digital.data.platform.starter.audit.model.AuditEvent;
 import com.epam.digital.data.platform.starter.audit.model.Status;
 import com.epam.digital.data.platform.starter.audit.service.AuditService;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,20 +48,24 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class SettingsAuditFacadeTest {
 
   private static final String EMAIL_ADDRESS = "email@email.com";
+  private static final String USER_ID = "user-123";
+  private static final String OTP_ID = "user-123/email";
+  private static final Instant FIXED_NOW = Instant.parse("2026-04-23T10:00:00Z");
 
   private SettingsAuditFacade auditFacade;
 
   @Mock
   private AuditService auditService;
   @Mock
-  private Clock clock;
+  private JwtSecurityContextUtils jwtSecurityContextUtils;
+  private final Clock clock = Clock.fixed(FIXED_NOW, ZoneOffset.UTC);
   @Captor
   private ArgumentCaptor<AuditEvent> eventCaptor;
 
   @BeforeEach
   void setUp() {
-    auditFacade = new SettingsAuditFacade(auditService, "appName", clock);
-    when(auditService.createContext(any(), any(), any(), any(), any(), any())).thenReturn(
+    auditFacade = new SettingsAuditFacade(auditService, "appName", clock,  jwtSecurityContextUtils);
+    lenient().when(auditService.createContext(any(), any(), any(), any(), any(), any())).thenReturn(
         new HashMap<>());
   }
 
@@ -67,12 +75,11 @@ class SettingsAuditFacadeTest {
     input.setAddress(EMAIL_ADDRESS);
     input.setVerificationCode("123456");
 
-    auditFacade.sendActivationAuditOnSuccess(Channel.EMAIL, input);
+    auditFacade.sendActivationAuditOnSuccess(Channel.EMAIL);
     verify(auditService).sendAudit(eventCaptor.capture());
     var event = eventCaptor.getValue();
     var actual = (ActivateChannelAuditDto) event.getContext().get("activation");
 
-    assertThat(actual.getAddress()).isEqualTo(EMAIL_ADDRESS);
     assertThat(actual.getChannel()).isEqualTo(Channel.EMAIL.getValue());
   }
 
@@ -82,14 +89,13 @@ class SettingsAuditFacadeTest {
     input.setAddress(EMAIL_ADDRESS);
     input.setVerificationCode("123456");
 
-    auditFacade.sendActivationAuditOnFailure(Channel.EMAIL, input, "message");
+    auditFacade.sendActivationAuditOnFailure(Channel.EMAIL,  "message");
     verify(auditService).sendAudit(eventCaptor.capture());
     var event = eventCaptor.getValue();
     var context = event.getContext();
     var activation = (ActivateChannelAuditDto) context.get("activation");
     var delivery = (DeliveryAuditDto) context.get("delivery");
 
-    assertThat(activation.getAddress()).isEqualTo(EMAIL_ADDRESS);
     assertThat(activation.getChannel()).isEqualTo(Channel.EMAIL.getValue());
     assertThat(delivery.getFailureReason()).isEqualTo("message");
     assertThat(delivery.getStatus()).isEqualTo(Status.FAILURE.name());
@@ -108,7 +114,6 @@ class SettingsAuditFacadeTest {
     var deactivation = (DeactivateChannelAuditDto) context.get("deactivation");
     var delivery = (DeliveryAuditDto) context.get("delivery");
 
-    assertThat(deactivation.getAddress()).isEqualTo(EMAIL_ADDRESS);
     assertThat(deactivation.getChannel()).isEqualTo(Channel.EMAIL.getValue());
     assertThat(deactivation.getDeactivationReason()).isEqualTo("deactivation reason");
     assertThat(delivery.getStatus()).isEqualTo(Status.SUCCESS.name());
@@ -126,10 +131,160 @@ class SettingsAuditFacadeTest {
     var deactivation = (DeactivateChannelAuditDto) context.get("deactivation");
     var delivery = (DeliveryAuditDto) context.get("delivery");
 
-    assertThat(deactivation.getAddress()).isNull();
     assertThat(deactivation.getChannel()).isEqualTo(Channel.EMAIL.getValue());
     assertThat(deactivation.getDeactivationReason()).isEqualTo("deactivation reason");
     assertThat(delivery.getStatus()).isEqualTo(Status.FAILURE.name());
     assertThat(delivery.getFailureReason()).isEqualTo("message");
+  }
+
+  @Test
+  void shouldSendOtpRequestAuditOnSuccess() {
+    auditFacade.sendOtpRequestAuditOnSuccess(USER_ID, OTP_ID);
+
+    verify(auditService).sendAudit(eventCaptor.capture());
+    var event = eventCaptor.getValue();
+    var context = event.getContext();
+    var otpRequest = (OtpRequestAuditDto) context.get("otpRequest");
+
+    assertThat(otpRequest).isNotNull();
+    assertThat(otpRequest.getOtpId()).isEqualTo(OTP_ID);
+    assertThat(otpRequest.getTimestamp()).isEqualTo(FIXED_NOW);
+    assertThat(context).doesNotContainKey("failureReason");
+  }
+
+  @Test
+  void shouldSendOtpRequestAuditOnFailure() {
+    auditFacade.sendOtpRequestAuditOnFailure(USER_ID, OTP_ID, "Rate limit exceeded");
+
+    verify(auditService).sendAudit(eventCaptor.capture());
+    var event = eventCaptor.getValue();
+    var context = event.getContext();
+    var otpRequest = (OtpRequestAuditDto) context.get("otpRequest");
+
+    assertThat(otpRequest).isNotNull();
+    assertThat(otpRequest.getOtpId()).isEqualTo(OTP_ID);
+    assertThat(otpRequest.getTimestamp()).isEqualTo(FIXED_NOW);
+    assertThat(context.get("failureReason")).isEqualTo("Rate limit exceeded");
+  }
+
+  @Test
+  void rateLimitExceededReasonIsExposedAsConstant() {
+    assertThat(SettingsAuditFacade.rateLimitExceededReason()).isEqualTo("Rate limit exceeded");
+  }
+
+  @Test
+  void shouldIncludeChannelTypeInDeactivationAudit() {
+    var input = new SettingsDeactivateChannelInputDto();
+    input.setDeactivationReason("deactivation reason");
+    input.setAddress(EMAIL_ADDRESS);
+
+    auditFacade.sendDeactivationAuditOnSuccess(Channel.EMAIL, input);
+    verify(auditService).sendAudit(eventCaptor.capture());
+    var context = eventCaptor.getValue().getContext();
+
+    assertThat(context.get("channelType")).isEqualTo(Channel.EMAIL.getValue());
+  }
+
+  @Test
+  void shouldSendOtpRateLimitExceededAudit() {
+    auditFacade.sendOtpRateLimitExceededAudit(Channel.EMAIL);
+
+    verify(auditService).sendAudit(eventCaptor.capture());
+    var context = eventCaptor.getValue().getContext();
+
+    assertThat(context.get("channelType")).isEqualTo(Channel.EMAIL.getValue());
+  }
+
+  @Test
+  void shouldIncludeUserNameInActivationAuditWhenJwtContextHasUserData() {
+    lenient().when(jwtSecurityContextUtils.getKeycloakUserId())
+        .thenReturn(java.util.Optional.of("keycloak-123"));
+    lenient().when(jwtSecurityContextUtils.getUserName())
+        .thenReturn(java.util.Optional.of("john.doe"));
+
+    auditFacade.sendActivationAuditOnSuccess(Channel.EMAIL);
+
+    verify(auditService).sendAudit(eventCaptor.capture());
+    var event = eventCaptor.getValue();
+    assertThat(event.getUserInfo()).isNotNull();
+    assertThat(event.getUserInfo().getUserKeycloakId()).isEqualTo("keycloak-123");
+    assertThat(event.getUserInfo().getUserName()).isEqualTo("john.doe");
+  }
+
+  @Test
+  void shouldIncludeUserNameInDeactivationAuditWhenJwtContextHasUserData() {
+    lenient().when(jwtSecurityContextUtils.getKeycloakUserId())
+        .thenReturn(java.util.Optional.of("keycloak-456"));
+    lenient().when(jwtSecurityContextUtils.getUserName())
+        .thenReturn(java.util.Optional.of("jane.smith"));
+
+    var input = new SettingsDeactivateChannelInputDto();
+    input.setDeactivationReason("deactivation reason");
+    input.setAddress(EMAIL_ADDRESS);
+
+    auditFacade.sendDeactivationAuditOnSuccess(Channel.EMAIL, input);
+
+    verify(auditService).sendAudit(eventCaptor.capture());
+    var event = eventCaptor.getValue();
+    assertThat(event.getUserInfo()).isNotNull();
+    assertThat(event.getUserInfo().getUserKeycloakId()).isEqualTo("keycloak-456");
+    assertThat(event.getUserInfo().getUserName()).isEqualTo("jane.smith");
+  }
+
+  @Test
+  void shouldIncludeUserNameInRateLimitAuditWhenJwtContextHasUserData() {
+    lenient().when(jwtSecurityContextUtils.getKeycloakUserId())
+        .thenReturn(java.util.Optional.of("keycloak-789"));
+    lenient().when(jwtSecurityContextUtils.getUserName())
+        .thenReturn(java.util.Optional.of("bob.jones"));
+
+    auditFacade.sendOtpRateLimitExceededAudit(Channel.EMAIL);
+
+    verify(auditService).sendAudit(eventCaptor.capture());
+    var event = eventCaptor.getValue();
+    assertThat(event.getUserInfo()).isNotNull();
+    assertThat(event.getUserInfo().getUserKeycloakId()).isEqualTo("keycloak-789");
+    assertThat(event.getUserInfo().getUserName()).isEqualTo("bob.jones");
+  }
+
+  @Test
+  void shouldNotIncludeUserInfoWhenJwtContextHasNoUserData() {
+    lenient().when(jwtSecurityContextUtils.getKeycloakUserId())
+        .thenReturn(java.util.Optional.empty());
+    lenient().when(jwtSecurityContextUtils.getUserName())
+        .thenReturn(java.util.Optional.empty());
+
+    auditFacade.sendActivationAuditOnSuccess(Channel.EMAIL);
+
+    verify(auditService).sendAudit(eventCaptor.capture());
+    assertThat(eventCaptor.getValue().getUserInfo()).isNull();
+  }
+
+  @Test
+  void shouldIncludeUserNameInOtpRequestAuditWhenJwtContextHasUserData() {
+    lenient().when(jwtSecurityContextUtils.getUserName())
+        .thenReturn(java.util.Optional.of("alice.brown"));
+
+    auditFacade.sendOtpRequestAuditOnSuccess(USER_ID, OTP_ID);
+
+    verify(auditService).sendAudit(eventCaptor.capture());
+    var event = eventCaptor.getValue();
+    assertThat(event.getUserInfo()).isNotNull();
+    assertThat(event.getUserInfo().getUserKeycloakId()).isEqualTo(USER_ID);
+    assertThat(event.getUserInfo().getUserName()).isEqualTo("alice.brown");
+  }
+
+  @Test
+  void shouldIncludeUserNameInOtpRequestFailureAudit() {
+    lenient().when(jwtSecurityContextUtils.getUserName())
+        .thenReturn(java.util.Optional.of("charlie.davis"));
+
+    auditFacade.sendOtpRequestAuditOnFailure(USER_ID, OTP_ID, "Rate limit exceeded");
+
+    verify(auditService).sendAudit(eventCaptor.capture());
+    var event = eventCaptor.getValue();
+    assertThat(event.getUserInfo()).isNotNull();
+    assertThat(event.getUserInfo().getUserKeycloakId()).isEqualTo(USER_ID);
+    assertThat(event.getUserInfo().getUserName()).isEqualTo("charlie.davis");
   }
 }

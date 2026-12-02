@@ -14,11 +14,13 @@ data:
           pem:
             redis-ssl-bundle:
               truststore:
-                certificate: ${REDIS_SSL_CA_PATH}
+                certificate: /etc/redis/ssl/ca.crt
               keystore:
-                certificate: ${REDIS_CLIENT_CERT}
-                private-key: ${REDIS_CLIENT_KEY}
+                certificate: /etc/redis/ssl/client.crt
+                private-key: /etc/redis/ssl/client.key
       {{- end }}
+      cloud:
+        openfeign: {{- toYaml .Values.config.spring.cloud.openfeign | nindent 10 }}
       data:
         redis:
           password: ${SENTINEL_PASSWORD}
@@ -30,7 +32,9 @@ data:
           sentinel:
             master: mymaster
             nodes:
-              - ${SENTINEL_HOST}:${SENTINEL_PORT}
+              - ${SENTINEL_NODE1}:${SENTINEL_PORT}
+              - ${SENTINEL_NODE2}:${SENTINEL_PORT}
+              - ${SENTINEL_NODE3}:${SENTINEL_PORT}
 
     {{- if .Values.sentinel.ssl.enabled }}
     redis:
@@ -45,7 +49,12 @@ data:
       endpoints:
         web:
           exposure:
-            include: '*'
+            include: "*"
+      endpoint:
+        health:
+          show-details: always
+        loggers:
+          access: read-only
       tracing:
         sampling:
           probability: 1.0
@@ -54,18 +63,32 @@ data:
       endpoints:
         web:
           exposure:
-            include: 'health, prometheus, prometheus-text'
+            include: 'health, prometheus'
+      endpoint:
+        health:
+          show-details: when-authorized
+        loggers:
+          access: read-only
       tracing:
         sampling:
           probability: {{ .Values.config.tracing.samplingProbability }}
     {{- end }}
-      otlp:
+    {{- if .Values.jaegerTracing.enabled }}
+      opentelemetry:
+        enabled: true
         tracing:
-          endpoint: {{ .Values.otelExporter.endpoint }}
+          export:
+            otlp:
+              endpoint: {{ .Values.otelExporter.endpoint }}
+    {{- end }}
+
+      health:
+        schema-registry:
+          url: {{ .Values.config.audit.kafka.schemaRegistryUrl }}
     
     data-platform:
       datasource:
-        url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?ApplicationName={{ include "user-settings-service-api.name" . }}${DB_URL_PROPERTIES}
+        url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?ApplicationName={{ include "user-settings-service-api.name" . }}${DB_URL_PROPERTIES:}
         username: ${DB_USERNAME}
         password: ${DB_PASSWORD}
         connection-timeout: {{ (index .Values.config "data-platform").datasource.connectionTimeout }}
@@ -95,6 +118,9 @@ data:
       logging:
         aspect:
           enabled: {{ .Values.config.logging.aspect.enabled }}
+    
+    trusted-system:
+      allowed-client: {{ .Values.trustedSystem.allowedClient }}
 
     audit:
       kafka:
@@ -115,8 +141,19 @@ data:
     verification:
       otp:
         time-to-live: {{ .Values.verification.otp.timeToLive }}
+        max-attempts: {{ .Values.verification.otp.maxAttempts }}
+        rate-limit:
+          capacity: {{ .Values.verification.otp.rateLimit.capacity }}
+          refill-tokens: {{ .Values.verification.otp.rateLimit.refillTokens }}
+          refill-duration-minutes: {{ .Values.verification.otp.rateLimit.refillDurationMinutes }}
     
     {{- if .Values.global.language }}
     locale:
       language: {{ .Values.global.language }}
     {{- end }}
+
+    springdoc:
+      api-docs:
+        enabled: {{ eq .Values.global.deploymentMode "development" }}
+      swagger-ui:
+        enabled: {{ eq .Values.global.deploymentMode "development" }}

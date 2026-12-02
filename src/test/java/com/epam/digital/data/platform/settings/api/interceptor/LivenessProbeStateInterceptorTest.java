@@ -25,8 +25,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.epam.digital.data.platform.settings.api.config.WebConfig;
 import com.epam.digital.data.platform.settings.api.controller.SettingsController;
-import com.epam.digital.data.platform.settings.api.service.SettingsActivationService;
 import com.epam.digital.data.platform.settings.api.service.ChannelVerificationService;
+import com.epam.digital.data.platform.settings.api.service.SettingsActivationService;
 import com.epam.digital.data.platform.settings.api.service.SettingsReadService;
 import com.epam.digital.data.platform.settings.api.service.SettingsValidationService;
 import com.epam.digital.data.platform.settings.model.dto.SettingsReadDto;
@@ -34,17 +34,16 @@ import com.epam.digital.data.platform.starter.actuator.livenessprobe.LivenessSta
 import com.epam.digital.data.platform.starter.security.PermitAllWebSecurityConfig;
 import com.epam.digital.data.platform.starter.security.jwt.TokenParser;
 import com.epam.digital.data.platform.starter.security.jwt.TokenProvider;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-
-import java.util.UUID;
 
 @WebMvcTest
 @ContextConfiguration(
@@ -59,16 +58,18 @@ class LivenessProbeStateInterceptorTest {
   @Autowired
   private MockMvc mockMvc;
 
-  @MockBean
+  @MockitoBean
   private SettingsReadService settingsReadService;
-  @MockBean
-  private LivenessStateHandler livenessStateHandler;
-  @MockBean
+  @MockitoBean
   private SettingsActivationService settingsActivationService;
-  @MockBean
+  @MockitoBean
   private SettingsValidationService settingsValidationService;
-  @MockBean
+  @MockitoBean
   private ChannelVerificationService channelVerificationFacade;
+  @MockitoBean
+  private OtpRateLimitInterceptor otpRateLimitInterceptor;
+  @MockitoBean
+  private LivenessStateHandler livenessStateHandler;
 
   @Test
   void expectStateHandlerIsCalledInInterceptor() throws Exception {

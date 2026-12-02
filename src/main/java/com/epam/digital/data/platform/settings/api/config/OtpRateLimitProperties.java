@@ -1,5 +1,5 @@
 /*
- * Copyright 2021 EPAM Systems.
+ * Copyright 2026 EPAM Systems.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,19 +14,18 @@
  * limitations under the License.
  */
 
-package com.epam.digital.data.platform.settings.api;
+package com.epam.digital.data.platform.settings.api.config;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.Objects;
+import lombok.Getter;
+import lombok.Setter;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 
-public final class TestUtils {
+@Getter
+@Setter
+@ConfigurationProperties("verification.otp.rate-limit")
+public class OtpRateLimitProperties {
 
-  private TestUtils() {
-  }
-
-  public static String readClassPathResource(String path) throws IOException {
-    var resource = TestUtils.class.getResourceAsStream(path);
-    return new String(Objects.requireNonNull(resource).readAllBytes(), StandardCharsets.UTF_8);
-  }
+  private int capacity = 5;
+  private int refillTokens = 5;
+  private int refillDurationMinutes = 1;
 }
