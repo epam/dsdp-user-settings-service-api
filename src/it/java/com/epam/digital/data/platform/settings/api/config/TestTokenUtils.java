@@ -33,7 +33,7 @@ public class TestTokenUtils {
 
   private static final String TRUSTED_CLIENT = "realm-admin";
   private static final String UNTRUSTED_CLIENT = "untrusted-client";
-  private static final String PORTAL_CLIENT = "mygov-biz-portal";
+  private static final String PORTAL_CLIENT = "citizen-portal";
 
   /**
    * Service-account token with the trusted issuer and client (realm-admin).

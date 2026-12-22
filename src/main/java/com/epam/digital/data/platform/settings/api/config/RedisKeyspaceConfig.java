@@ -20,12 +20,22 @@ import com.epam.digital.data.platform.settings.api.entity.OtpEntity;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.convert.KeyspaceConfiguration;
 
+/**
+ * Spring Data Redis keyspace for OTP verification codes.
+ *
+ * <p>Keys have the form {@code <redis.key-prefix>:channel-verification-codes:<userId>/<channel>}.
+ * {@code redis.key-prefix} defaults to the service name when not configured.
+ */
 public class RedisKeyspaceConfig extends KeyspaceConfiguration {
 
-  public static final String KEYSPACE = "channel-verification-codes";
+  public static final String OTP_PURPOSE = "channel-verification-codes";
+  private static final String KEY_DELIMITER = ":";
 
   @Value("${verification.otp.time-to-live}")
   private Long ttl;
+
+  @Value("${redis.key-prefix}")
+  private String keyPrefix;
 
   @Override
   public boolean hasSettingsFor(Class<?> type) {
@@ -34,10 +44,18 @@ public class RedisKeyspaceConfig extends KeyspaceConfiguration {
 
   @Override
   public KeyspaceSettings getKeyspaceSettings(Class<?> type) {
-
-    KeyspaceSettings keyspaceSettings = new KeyspaceSettings(OtpEntity.class, KEYSPACE);
+    KeyspaceSettings keyspaceSettings =
+        new KeyspaceSettings(OtpEntity.class, otpKeyspace(keyPrefix));
     keyspaceSettings.setTimeToLive(ttl);
 
     return keyspaceSettings;
+  }
+
+  /**
+   * Returns the full OTP keyspace, which is also the name of the membership set in Redis.
+   * Shared by the keyspace configuration and {@link OtpExpirationListener}.
+   */
+  public static String otpKeyspace(String keyPrefix) {
+    return keyPrefix + KEY_DELIMITER + OTP_PURPOSE;
   }
 }

@@ -21,6 +21,7 @@ import io.lettuce.core.SslOptions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisConnectionDetails;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
@@ -35,11 +36,13 @@ import org.springframework.data.redis.connection.lettuce.LettuceClientConfigurat
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisKeyValueAdapter;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.data.redis.repository.configuration.EnableRedisRepositories;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 @EnableRedisRepositories(
-    enableKeyspaceEvents = RedisKeyValueAdapter.EnableKeyspaceEvents.ON_STARTUP,
+    enableKeyspaceEvents = RedisKeyValueAdapter.EnableKeyspaceEvents.OFF,
+    shadowCopy = RedisKeyValueAdapter.ShadowCopy.OFF,
     keyspaceConfiguration = RedisKeyspaceConfig.class)
 @Configuration
 @ConditionalOnProperty(value = "spring.redis.enabled", matchIfMissing = true)
@@ -69,6 +72,23 @@ public class RedisConfig {
     redisTemplate.setConnectionFactory(redisConnectionFactory);
     redisTemplate.setKeySerializer(new StringRedisSerializer());
     return redisTemplate;
+  }
+
+  @Bean
+  public RedisMessageListenerContainer otpExpirationListenerContainer(
+      RedisConnectionFactory redisConnectionFactory) {
+    var container = new RedisMessageListenerContainer();
+    container.setConnectionFactory(redisConnectionFactory);
+    return container;
+  }
+
+  @Bean
+  public OtpExpirationListener otpExpirationListener(
+      RedisMessageListenerContainer otpExpirationListenerContainer,
+      RedisConnectionFactory redisConnectionFactory,
+      @Value("${redis.key-prefix}") String keyPrefix) {
+    return new OtpExpirationListener(otpExpirationListenerContainer, redisConnectionFactory,
+        RedisKeyspaceConfig.otpKeyspace(keyPrefix));
   }
 
   private RedisSentinelConfiguration buildSentinelConfig(DataRedisConnectionDetails connectionDetails) {

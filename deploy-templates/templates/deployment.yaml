@@ -3,7 +3,7 @@ kind: Deployment
 metadata:
   name: {{ include "user-settings-service-api.name" . }}
   annotations:
-    configmap.reloader.stakater.com/reload: {{ include "user-settings-service-api.name" . }}
+    reloader.stakater.com/auto: "true"
   labels:
     {{- include "user-settings-service-api.labels" . | nindent 4 }}
 spec:
@@ -200,11 +200,21 @@ spec:
                   name: {{ .Values.sentinel.secretName }}
                   key: sentinel_port
               {{- end }}
-            - name: SENTINEL_PASSWORD
+            - name: REDIS_ACL_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.sentinel.secretName }}
+                  name: {{ include "user-settings-service-api.name" . }}-{{ .Values.sentinel.aclSecretSuffix }}
+                  key: username
+            - name: REDIS_ACL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "user-settings-service-api.name" . }}-{{ .Values.sentinel.aclSecretSuffix }}
                   key: password
+            - name: REDIS_KEY_PREFIX
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "user-settings-service-api.name" . }}-{{ .Values.sentinel.aclSecretSuffix }}
+                  key: keyPrefix
             - name: SPRING_CONFIG_ADDITIONAL_LOCATION
               value: 'file:/app/config/config.yaml'
             - name: KUBERNETES_NAMESPACE_CURRENT

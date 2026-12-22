@@ -39,7 +39,7 @@ management:
       correlation:
         enabled: true
         fields: x-request-id
-      remote-fields: x-request-id, x-access-token
+      remote-fields: x-request-id
     propagation:
       produce: ["w3c", "b3"]
       consume: ["w3c", "b3"]
@@ -72,6 +72,9 @@ management:
       enabled: true
     readinessstate:
       enabled: true
+
+redis:
+  key-prefix: ${REDIS_KEY_PREFIX:user-settings-service-api}
 
 probes:
   liveness:

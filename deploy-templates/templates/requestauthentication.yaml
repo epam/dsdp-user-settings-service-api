@@ -13,8 +13,8 @@ spec:
     - forwardOriginalToken: true
       fromHeaders:
         - name: X-Access-Token
-      issuer: {{ include "issuer.mygov-biz" . | quote }}
-      jwksUri: {{ include "jwksUri.mygov-biz" . | quote }}
+      issuer: {{ include "issuer.citizen-portal" . | quote }}
+      jwksUri: {{ include "jwksUri.citizen-portal" . | quote }}
     {{- if .Values.global.drdp.enabled }}
     - forwardOriginalToken: true
       fromHeaders:

@@ -12,7 +12,7 @@ Spring Boot 4.1 **web application** that provides REST API for managing user acc
 phone, notification preferences, channels, OTP settings, etc.). The service integrates with PostgreSQL,
 Redis, Kafka, and provides audit trails. It is a standalone microservice, not a library or starter.
 
-There are no Maven submodules — single-module project, Java 21.
+There are no Maven submodules — single-module project, Java 25.
 
 ## Build & Test Commands
 
@@ -29,7 +29,7 @@ mvn failsafe:integration-test -Dit.test=YourIT  # single IT class
 ## Code Style
 
 ### General
-- Java 21, Spring Boot 4.1; follow Google Java Style Guide
+- Java 25, Spring Boot 4.1; follow Google Java Style Guide
 - **2-space indentation**, max **120-character line length**, UTF-8 encoding
 - Prefer constructor injection — never `@Autowired` on fields
 - Use `var` for local variables where the type is obvious from context

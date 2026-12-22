@@ -35,6 +35,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -48,13 +49,16 @@ public class OtpRateLimitInterceptor implements HandlerInterceptor {
   private static final Pattern CHANNEL_URI_PATTERN =
       Pattern.compile("/channels/([^/]+)/");
 
+  private static final String RATE_LIMIT_PURPOSE = "otp-rate-limit";
+  private static final String KEY_DELIMITER = ":";
+
   private final Logger log = LoggerFactory.getLogger(OtpRateLimitInterceptor.class);
-  private final String bucketKey = "otp-rate-limit:%s";
   private final ProxyManager<String> proxyManager;
   private final JwtInfoProvider jwtInfoProvider;
   private final TraceService traceService;
   private final JsonMapper jsonMapper;
   private final SettingsAuditFacade auditFacade;
+  private final String keyPrefix;
   private final Supplier<BucketConfiguration> bucketConfigSupplier;
 
   public OtpRateLimitInterceptor(
@@ -63,12 +67,14 @@ public class OtpRateLimitInterceptor implements HandlerInterceptor {
       TraceService traceService,
       JsonMapper jsonMapper,
       SettingsAuditFacade auditFacade,
-      OtpRateLimitProperties properties) {
+      OtpRateLimitProperties properties,
+      @Value("${redis.key-prefix}") String keyPrefix) {
     this.proxyManager = proxyManager;
     this.jwtInfoProvider = jwtInfoProvider;
     this.traceService = traceService;
     this.jsonMapper = jsonMapper;
     this.auditFacade = auditFacade;
+    this.keyPrefix = keyPrefix;
     this.bucketConfigSupplier = () -> BucketConfiguration.builder()
         .addLimit(Bandwidth.classic(properties.getCapacity(),
             Refill.greedy(
@@ -87,7 +93,7 @@ public class OtpRateLimitInterceptor implements HandlerInterceptor {
     }
 
     var userId = jwtInfoProvider.getUserId(accessToken);
-    var resolvedKey = String.format(bucketKey, userId);
+    var resolvedKey = buildRateLimitKey(userId);
     var otpId = String.format(OTP_ID_PATTERN, userId, extractChannel(request));
 
     var bucket = proxyManager.builder().build(resolvedKey, bucketConfigSupplier);
@@ -108,6 +114,13 @@ public class OtpRateLimitInterceptor implements HandlerInterceptor {
 
     auditFacade.sendOtpRequestAuditOnSuccess(userId, otpId);
     return true;
+  }
+
+  /**
+   * Builds the bucket key as {@code <keyPrefix>:otp-rate-limit:<userId>}.
+   */
+  String buildRateLimitKey(String userId) {
+    return keyPrefix + KEY_DELIMITER + RATE_LIMIT_PURPOSE + KEY_DELIMITER + userId;
   }
 
   private String extractChannel(HttpServletRequest request) {

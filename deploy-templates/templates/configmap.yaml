@@ -23,7 +23,8 @@ data:
         openfeign: {{- toYaml .Values.config.spring.cloud.openfeign | nindent 10 }}
       data:
         redis:
-          password: ${SENTINEL_PASSWORD}
+          username: ${REDIS_ACL_USERNAME}
+          password: ${REDIS_ACL_PASSWORD}
           {{- if .Values.sentinel.ssl.enabled }}
           ssl:
             enabled: true

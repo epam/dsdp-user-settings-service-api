@@ -1,12 +1,12 @@
-FROM amazoncorretto:21-al2023-headless@sha256:5085e890043da2b63af83b0fa7259b90e6687f867db2deed628f1b68c798cadb AS builder
+FROM amazoncorretto:25.0.5-al2023-headless@sha256:2faeeb0fa7486821803a731aa5b80646a2a856437f22077216842447e7ae20c9 AS builder
 WORKDIR /application
 ARG JAR_FILE=target/user-settings-service-api-*.jar
 COPY ${JAR_FILE} application.jar
 RUN java -Djarmode=tools -jar application.jar extract --layers --launcher --destination extracted
 
-FROM amazoncorretto:21-al2023-headless@sha256:5085e890043da2b63af83b0fa7259b90e6687f867db2deed628f1b68c798cadb
+FROM amazoncorretto:25.0.5-al2023-headless@sha256:2faeeb0fa7486821803a731aa5b80646a2a856437f22077216842447e7ae20c9
 
-ARG AL2023_RELEASE=2023.12.20261117
+ARG AL2023_RELEASE=2023.12.20261211
 ENV USER_UID=1001 \
     USER_NAME=user-settings-service-api
 

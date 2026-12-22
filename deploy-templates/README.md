@@ -81,7 +81,7 @@ Helm chart for Java application/service deploying
 | kafka.ssl.enabled | bool | `true` |  |
 | kafka.sslCertType | string | `"PEM"` |  |
 | keycloak.certificatesEndpoint | string | `"/protocol/openid-connect/certs"` |  |
-| keycloak.realms.mygov-biz | string | `"mygov-biz-portal"` |  |
+| keycloak.realms.citizen-portal | string | `"citizen-portal"` |  |
 | keycloak.realms.officerPortal | string | `"officer-portal"` |  |
 | keycloak.url | string | `""` |  |
 | lifecycleHooks | object | `{}` |  |
@@ -115,6 +115,7 @@ Helm chart for Java application/service deploying
 | postgres.ssl.mountPath | string | `"/etc/x509/pg"` |  |
 | replicas | int | `1` |  |
 | schedulerName | string | `"default-scheduler"` |  |
+| sentinel.aclSecretSuffix | string | `"redis-acl-auth"` |  |
 | sentinel.host | string | `""` |  |
 | sentinel.port | string | `""` |  |
 | sentinel.secretName | string | `"redis-ssl-auth"` |  |

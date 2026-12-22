@@ -18,6 +18,7 @@ package com.epam.digital.data.platform.settings.api.interceptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -49,6 +50,7 @@ class OtpRateLimitInterceptorTest {
   private static final String USER_ID = "user123";
   private static final String ACTIVATE_URI = "/api/settings/me/channels/email/activate";
   private static final String EXPECTED_OTP_ID = "user123/email";
+  private static final String KEYSPACE = "dev:user-settings-service-api";
 
   @Mock
   private ProxyManager<String> proxyManager;
@@ -72,8 +74,27 @@ class OtpRateLimitInterceptorTest {
     properties.setRefillTokens(5);
     properties.setRefillDurationMinutes(1);
     interceptor = new OtpRateLimitInterceptor(
-        proxyManager, jwtInfoProvider, traceService, new JsonMapper(), auditFacade, properties);
+        proxyManager, jwtInfoProvider, traceService, new JsonMapper(), auditFacade, properties,
+        KEYSPACE);
   }
+
+  @Test
+  void shouldBuildRateLimitBucketKeyWithConfiguredKeyspace() throws Exception {
+    var request = new MockHttpServletRequest("POST", ACTIVATE_URI);
+    request.addHeader(Header.X_ACCESS_TOKEN.getHeaderName(), ACCESS_TOKEN);
+    var response = new MockHttpServletResponse();
+
+    when(jwtInfoProvider.getUserId(ACCESS_TOKEN)).thenReturn(USER_ID);
+    when(proxyManager.builder()).thenReturn(remoteBucketBuilder);
+    when(remoteBucketBuilder.build(any(String.class), any(Supplier.class))).thenReturn(bucket);
+    when(bucket.tryConsume(1)).thenReturn(true);
+
+    interceptor.preHandle(request, response, new Object());
+
+    verify(remoteBucketBuilder).build(
+        eq(KEYSPACE + ":otp-rate-limit:" + USER_ID), any(Supplier.class));
+  }
+
 
   @Test
   void shouldAllowRequestAndAuditSuccessWhenUnderLimit() throws Exception {

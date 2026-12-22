@@ -153,7 +153,7 @@ keycloak:
   certificatesEndpoint: /protocol/openid-connect/certs
   url: ""  # https://keycloak.example.com/auth
   realms:
-    mygov-biz: "mygov-biz-portal"
+    citizen-portal: "citizen-portal"
     officerPortal: "officer-portal"
 
 trustedSystem:
@@ -163,6 +163,8 @@ sentinel:
   host: ""  # by default host taken from secret key - address, will be used if set
   port: ""  # by default host taken from secret key - port, will be used if set
   secretName: redis-ssl-auth  # secret name for integration with Sentinel
+  aclSecretSuffix: redis-acl-auth
+
   ssl:
     enabled: true
     verifyMode: CA
